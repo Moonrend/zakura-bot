@@ -8,12 +8,14 @@ test("bot conversation displays deliveries and generic run state", async ({ page
     socket.onMessage(raw => { if (JSON.parse(String(raw)).type === "hello") emit({ type: "ready", protocol: 1, agents: [{ id: "one", name: "Scout", status: "idle" }] }); });
   });
   await page.goto("/");
-  await expect(page.getByRole("textbox", { name: "消息", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message Scout", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Scout[.,]/ })).toBeVisible();
+  const transcript = page.getByTestId("chat-transcript");
   const reply = (messageId: string, text: string) => emit({ type: "chat_reply", agentId: "one", messageId, createdAt: Date.now(), payload: { text } });
   reply("bot:run", "Internal final");
   reply("bot:run:call", "Delivered");
-  await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
-  await expect(page.getByText("Internal final", { exact: true })).toHaveCount(0);
+  await expect(transcript.getByText("Delivered", { exact: true })).toBeVisible();
+  await expect(transcript.getByText("Internal final", { exact: true })).toHaveCount(0);
   emit({ type: "typing", agentId: "one", active: true });
   await expect(page.getByText("正在思考…")).toBeVisible();
   emit({ type: "typing", agentId: "one", active: true, executing: true });
