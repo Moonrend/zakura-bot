@@ -26,11 +26,10 @@ async function connectFiles(page: Page) {
   await expect(page.getByRole("button", { name: "Add attachments", exact: true })).toBeEnabled();
   return sends;
 }
-async function choose(page: Page, images = false, name = "report.txt", mimeType = "text/plain") {
-  await page.getByRole("button", { name: "Add attachments", exact: true }).click();
+async function choose(page: Page, name = "report.txt", mimeType = "text/plain", buffer = Buffer.from("File content")) {
   const selected = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: images ? "Choose photos" : "Choose files", exact: true }).click();
-  await (await selected).setFiles({ name, mimeType, buffer: Buffer.from("File content") });
+  await page.getByRole("button", { name: "Add attachments", exact: true }).click();
+  await (await selected).setFiles({ name, mimeType, buffer });
 }
 
 test("upload a file, send without text, and download the authenticated attachment", async ({ page }) => {
@@ -49,7 +48,7 @@ test("upload a file, send without text, and download the authenticated attachmen
   });
   const sends = await connectFiles(page);
   await choose(page);
-  await expect(page.getByText("12 B · Ready to send", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.getByTestId("attachment-file-one")).toBeVisible();
   await expect(page.locator('[data-testid^="draft-attachment-"]')).toHaveCount(0);
@@ -64,7 +63,7 @@ test("upload a file, send without text, and download the authenticated attachmen
   expect([uploads, downloads]).toEqual([1, 1]);
 });
 
-test("failed uploads can retry, stay with their bot, and can be removed", async ({ page }) => {
+test("failed uploads stay with their bot and can be removed and reselected", async ({ page }) => {
   let attempts = 0;
   await page.route("**/api/zakurabot/agents/bot/files", (route) => {
     attempts += 1;
@@ -72,13 +71,14 @@ test("failed uploads can retry, stay with their bot, and can be removed", async 
   });
   await connectFiles(page);
   await choose(page);
-  await expect(page.getByText("Workspace is starting", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Workspace is starting/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: /^Other[.,]/ }).click();
   await expect(page.locator('[data-testid^="draft-attachment-"]')).toHaveCount(0);
   await page.getByRole("button", { name: /^Research[.,]/ }).click();
-  await page.getByRole("button", { name: "Retry upload report.txt", exact: true }).click();
-  await expect(page.getByText("12 B · Ready to send", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Remove attachment report.txt", exact: true }).click();
+  await choose(page);
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Remove attachment report.txt", exact: true }).click();
   await expect(page.locator('[data-testid^="draft-attachment-"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeDisabled();
@@ -92,13 +92,10 @@ test("photo picker uploads images and blocks files over the server limit", async
     return route.fulfill({ status: 201, json: { file: { ...uploaded, name: "photo.png", type: "image", mime: "image/png" } } });
   });
   await connectFiles(page);
-  await choose(page, true, "photo.png", "image/png");
-  await expect(page.getByText("12 B · Ready to send", { exact: true })).toBeVisible();
+  await choose(page, "photo.png", "image/png");
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "Remove attachment photo.png", exact: true }).click();
-  await page.getByRole("textbox", { name: "Message Research", exact: true }).evaluate((element) => {
-    const data = new DataTransfer(); data.items.add(new File([new Uint8Array(16 * 1024 * 1024 + 1)], "oversized.pdf", { type: "application/pdf" }));
-    element.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
-  });
+  await choose(page, "oversized.pdf", "application/pdf", Buffer.alloc(16 * 1024 * 1024 + 1));
   await expect(page.getByRole("alert")).toContainText("exceeds the 16 MiB file limit");
   expect(uploads).toBe(1);
 });

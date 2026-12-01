@@ -14,7 +14,7 @@ export function BotThread({ id }: { id: string }) {
   const files = store.attachmentsByAgent[id] || [];
   const agent = store.agents.find(row => row.id === id);
   const history = store.messagesByAgent[id] || [];
-  const rows = history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant" && !m.streaming)) && (m.text || m.attachments?.length)).slice().reverse();
+  const rows = history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant")) && (m.text || m.attachments?.length)).slice().reverse();
   const busy = store.typing[id];
   const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const sending = useRef(false);
@@ -43,11 +43,11 @@ export function BotThread({ id }: { id: string }) {
     </View>} />
     {busy && <Text accessibilityLiveRegion="polite" className="px-4 py-1 text-xs text-ink-secondary">{executing ? "正在执行…" : "正在思考…"}</Text>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
-    {files.map(f => <Pressable key={f.id} accessibilityLabel={`移除 ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
+    {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
     <View className="mx-2 flex-row items-end gap-1 rounded-3xl bg-panel px-1">
-      <Pressable accessibilityRole="button" accessibilityLabel="选择图片或文件" disabled={!agent?.capabilities?.files} className="h-11 w-11 items-center justify-center" onPress={async () => {try {store.addAttachments(id,await pickFiles(false));setError("");} catch(cause){setError(cause instanceof Error ? cause.message : "文件选择失败");}}}><Plus size={20} color="#8294a0"/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent?.capabilities?.files} className="h-11 w-11 items-center justify-center" onPress={async () => {try {store.addAttachments(id,await pickFiles(false));setError("");} catch(cause){setError(cause instanceof Error ? cause.message : "文件选择失败");}}}><Plus size={20} color="#8294a0"/></Pressable>
       <TextInput value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor="#8294a0" className="max-h-32 min-h-11 flex-1 py-2.5 text-base text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();void submit();}}}/>
-      <Pressable accessibilityRole="button" accessibilityLabel="发送" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center"><ArrowUp size={22} color={enabled ? "#409adb" : "#8294a0"}/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center"><ArrowUp size={22} color={enabled ? "#409adb" : "#8294a0"}/></Pressable>
     </View>
   </KeyboardAvoidingView>;
 }
