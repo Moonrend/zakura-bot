@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowUp, Plus } from "lucide-react-native";
+import { ArrowUp, Plus, ChevronLeft } from "lucide-react-native";
 import { useStore } from "@/lib/store";
 import { pickFiles } from "@/lib/file-picker";
 import { MAX_MESSAGE_LENGTH } from "@/lib/channel";
@@ -9,10 +9,14 @@ import { avatarFields } from "@/lib/avatar";
 import { projectReactionPills } from "@/lib/reactions";
 import { BlobAvatar } from "./BlobAvatar";
 import { ReactionPicker, ReactionPills } from "./MessageBubble";
+import { TypingBubble } from "./TypingBubble";
+import { copyText } from "@/lib/clipboard";
 import { AttachmentCard } from "./AttachmentCard";
 
 export function BotThread({ id }: { id: string }) {
   const store = useStore();
+  const compact = useWindowDimensions().width < 768;
+  const editor = useRef<TextInput>(null);
   const insets = useSafeAreaInsets();
   const text = store.draftsByAgent[id] || "";
   const files = store.attachmentsByAgent[id] || [];
@@ -41,7 +45,12 @@ export function BotThread({ id }: { id: string }) {
     finally { loading.current = false; }
   }
   return <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top, paddingBottom: Math.max(8, insets.bottom) }} onTouchStart={e => {edge.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };}} onTouchEnd={e => {if(edge.current.x < 32 && e.nativeEvent.pageX - edge.current.x > 70 && Math.abs(e.nativeEvent.pageY - edge.current.y) < 40)store.setSidebarOpen(true);}}>
-    <FlatList inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6 }} renderItem={({ item, index }) => {
+    <View className="relative shrink-0 items-center gap-1 border-b border-hairline py-2">
+      {compact && <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} className="absolute left-2 top-2 h-11 w-11 items-center justify-center"><ChevronLeft color="#a8a8a8" size={24}/></Pressable>}
+      {agent && <BlobAvatar size={32} name={agent.name} {...avatarFields(agent)} />}
+      <Text numberOfLines={1} className="max-w-[65%] text-xs font-semibold text-ink">{agent?.name}</Text>
+    </View>
+    <FlatList ListHeaderComponent={busy || history.some(m => m.pending) ? <TypingBubble label={executing ? "正在执行…" : "正在思考…"}/> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6 }} renderItem={({ item, index }) => {
       const mine = item.role === "user";
       const sender = store.agents.find(person => person.id === (item.senderAgentId ?? id));
       const before = rows[index + 1];
@@ -51,7 +60,7 @@ export function BotThread({ id }: { id: string }) {
       const pills = projectReactionPills(reactions, store.currentUserId);
       const react = (emoji: string) => { store.toggleReaction(id, key, emoji); setActionId(null); };
       return <View testID={`message-${item.id}`} className={`flex-row items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
-        {!mine && <View testID={`sender-avatar-${item.id}`}><BlobAvatar size={24} name={sender?.name ?? "Bot"} {...(sender ? avatarFields(sender) : {color:"#555555"})} /></View>}
+        {!mine && (agent?.description === "Bot group" || (item.senderAgentId && item.senderAgentId !== id)) && <View testID={`sender-avatar-${item.id}`}><BlobAvatar size={24} name={sender?.name ?? "Bot"} {...(sender ? avatarFields(sender) : {color:"#555555"})} /></View>}
         <View className="min-w-0 max-w-[85%]">
           <Pressable testID={`bubble-${item.id}`} delayLongPress={350} onLongPress={() => { if (!item.pending && !item.queued && !item.failed) setActionId(actionId === key ? null : key); }} className={`rounded-xl px-3 py-1.5 ${mine ? "rounded-br-sm bg-bubble-user" : "rounded-bl-sm bg-panel"}`}>
             {!!item.text && <Text className="text-[15px] leading-5 text-ink">{item.text}</Text>}
@@ -59,16 +68,18 @@ export function BotThread({ id }: { id: string }) {
             {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
           </Pressable>
           {!!pills.length && <ReactionPills testID={`reaction-pills-${item.id}`} pills={pills} onToggle={react} />}
-          {actionId === key && <ReactionPicker mine={store.currentUserId ? reactions?.[store.currentUserId] : undefined} onToggle={react} />}
+          {actionId === key && <View className="mt-1 rounded-xl bg-panel p-1">
+            <Pressable accessibilityRole="button" onPress={() => { void copyText(item.text ?? ""); setActionId(null); }}><Text className="px-3 py-2 text-ink">复制</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => { store.setDraft(id, `${(item.text ?? "").split("\n").map(line => `> ${line}`).join("\n")}\n\n${text}`); setActionId(null); editor.current?.focus(); }}><Text className="px-3 py-2 text-ink">回复</Text></Pressable>
+            <ReactionPicker mine={store.currentUserId ? reactions?.[store.currentUserId] : undefined} onToggle={react} /></View>}
         </View>
       </View>;
     }} />
-    {(busy || history.some(m => m.pending)) && <Text accessibilityLiveRegion="polite" className="px-4 py-1 text-xs text-ink-secondary">{executing ? "正在执行…" : "正在思考…"}</Text>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
     <View className="mx-2 flex-row items-end gap-1 rounded-2xl bg-raised px-1">
       <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent?.capabilities?.files} className="h-11 w-11 items-center justify-center" onPress={async () => {try {store.addAttachments(id,await pickFiles(false));setError("");} catch(cause){setError(cause instanceof Error ? cause.message : "文件选择失败");}}}><Plus size={20} color="#b3b3b3"/></Pressable>
-      <TextInput value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor="#8f8f8f" className="max-h-32 min-h-11 flex-1 py-2.5 text-base text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
+      <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor="#8f8f8f" className="max-h-32 min-h-11 flex-1 py-2.5 text-base text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center rounded-xl active:bg-raised-hover"><ArrowUp size={22} color={enabled ? "#fcfcfc" : "#777777"}/></Pressable>
     </View>
   </KeyboardAvoidingView>;
