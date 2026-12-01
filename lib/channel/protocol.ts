@@ -311,6 +311,7 @@ function decodeFrame(frame: RecordValue): ServerFrame | null {
       const message: ChatMessage = {
         id: frame.messageId, agentId: frame.agentId, createdAt: frame.createdAt,
         role: "assistant", kind: "text", text: payload.text,
+        ...(id(payload.senderAgentId) ? { senderAgentId: payload.senderAgentId } : {}),
         format: (payload.kind ?? payload.format) === "raw" ? "raw" : "markdown",
         replyTo: payload.reply_to as string | undefined, streaming: frame.streaming ?? false,
         interrupted: frame.interrupted ?? false,

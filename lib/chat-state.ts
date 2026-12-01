@@ -59,7 +59,7 @@ export type ChatAction = ChannelEvent
   | { type: "dismiss_error"; error: ChannelError };
 
 function visibleContent(message: ChatMessage): boolean {
-  return message.kind === "text" && !!(message.text?.trim() || message.card || message.interaction || message.attachments?.length || message.actions?.length);
+  return message.kind === "text" && !(message.role === "assistant" && (message.streaming || message.interrupted)) && !!(message.text?.trim() || message.card || message.interaction || message.attachments?.length || message.actions?.length);
 }
 
 function activeOutput(message: ChatMessage): boolean {
@@ -156,7 +156,7 @@ function putMessage(state: ChatState, incoming: ChatMessage): ChatState {
     serverId: incoming.id !== stableId ? incoming.id : previous?.serverId };
   const updated = (previous ? list.map((item) => item.id === stableId ? message : item) : [...list, message])
     .sort((a, b) => a.createdAt - b.createdAt);
-  const changed = !previous || ["text", "card", "interaction", "attachments", "actions"].some(
+  const changed = !previous || (previous.streaming && !message.streaming) || ["text", "card", "interaction", "attachments", "actions"].some(
     (field) => JSON.stringify(previous[field as keyof ChatMessage]) !== JSON.stringify(message[field as keyof ChatMessage]),
   );
   const viewing = state.viewingThread && state.selectedId === message.agentId;

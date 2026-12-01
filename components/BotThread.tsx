@@ -5,6 +5,10 @@ import { ArrowUp, Plus } from "lucide-react-native";
 import { useStore } from "@/lib/store";
 import { pickFiles } from "@/lib/file-picker";
 import { MAX_MESSAGE_LENGTH } from "@/lib/channel";
+import { avatarFields } from "@/lib/avatar";
+import { projectReactionPills } from "@/lib/reactions";
+import { BlobAvatar } from "./BlobAvatar";
+import { ReactionPicker, ReactionPills } from "./MessageBubble";
 import { AttachmentCard } from "./AttachmentCard";
 
 export function BotThread({ id }: { id: string }) {
@@ -14,7 +18,8 @@ export function BotThread({ id }: { id: string }) {
   const files = store.attachmentsByAgent[id] || [];
   const agent = store.agents.find(row => row.id === id);
   const history = store.messagesByAgent[id] || [];
-  const rows = useMemo(() => history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant")) && (m.text || m.attachments?.length)).reverse(), [history]);
+  const rows = useMemo(() => history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant" && !m.streaming && !m.interrupted)) && (m.text || m.attachments?.length)).reverse(), [history]);
+  const [actionId, setActionId] = useState<string | null>(null);
   const busy = store.typing[id];
   const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const sending = useRef(false);
@@ -36,12 +41,29 @@ export function BotThread({ id }: { id: string }) {
     finally { loading.current = false; }
   }
   return <KeyboardAvoidingView className="flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top, paddingBottom: Math.max(8, insets.bottom) }} onTouchStart={e => {edge.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };}} onTouchEnd={e => {if(edge.current.x < 32 && e.nativeEvent.pageX - edge.current.x > 70 && Math.abs(e.nativeEvent.pageY - edge.current.y) < 40)store.setSidebarOpen(true);}}>
-    <FlatList inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6 }} renderItem={({ item, index }) => <View testID={`message-${item.id}`} className={`${rows[index + 1] && rows[index + 1].role !== item.role ? "mt-2" : "mt-0.5"} max-w-[85%] rounded-xl px-3 py-1.5 ${item.role === "user" ? "self-end rounded-br-sm bg-bubble-user" : "self-start rounded-bl-sm bg-panel"}`}>
-      {!!item.text && <Text selectable className="text-[15px] leading-5 text-ink">{item.text}</Text>}
-      {item.attachments?.map((file,i) => <AttachmentCard key={file.id || i} file={file} agentId={id} />)}
-      {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
-    </View>} />
-    {busy && <Text accessibilityLiveRegion="polite" className="px-4 py-1 text-xs text-ink-secondary">{executing ? "正在执行…" : "正在思考…"}</Text>}
+    <FlatList inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 6 }} renderItem={({ item, index }) => {
+      const mine = item.role === "user";
+      const sender = store.agents.find(person => person.id === (item.senderAgentId ?? id));
+      const before = rows[index + 1];
+      const grouped = before?.role === item.role && before.senderAgentId === item.senderAgentId;
+      const key = item.serverId ?? item.id;
+      const reactions = store.reactionsByAgent[id]?.[key];
+      const pills = projectReactionPills(reactions, store.currentUserId);
+      const react = (emoji: string) => { store.toggleReaction(id, key, emoji); setActionId(null); };
+      return <View testID={`message-${item.id}`} className={`flex-row items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
+        {!mine && <View testID={`sender-avatar-${item.id}`}><BlobAvatar size={24} name={sender?.name ?? "Bot"} {...(sender ? avatarFields(sender) : {color:"#555555"})} /></View>}
+        <View className="min-w-0 max-w-[85%]">
+          <Pressable testID={`bubble-${item.id}`} delayLongPress={350} onLongPress={() => { if (!item.pending && !item.queued && !item.failed) setActionId(actionId === key ? null : key); }} className={`rounded-xl px-3 py-1.5 ${mine ? "rounded-br-sm bg-bubble-user" : "rounded-bl-sm bg-panel"}`}>
+            {!!item.text && <Text className="text-[15px] leading-5 text-ink">{item.text}</Text>}
+            {item.attachments?.map((file,i) => <AttachmentCard key={file.id || i} file={file} agentId={id} />)}
+            {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
+          </Pressable>
+          {!!pills.length && <ReactionPills testID={`reaction-pills-${item.id}`} pills={pills} onToggle={react} />}
+          {actionId === key && <ReactionPicker mine={store.currentUserId ? reactions?.[store.currentUserId] : undefined} onToggle={react} />}
+        </View>
+      </View>;
+    }} />
+    {(busy || history.some(m => m.pending)) && <Text accessibilityLiveRegion="polite" className="px-4 py-1 text-xs text-ink-secondary">{executing ? "正在执行…" : "正在思考…"}</Text>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
     <View className="mx-2 flex-row items-end gap-1 rounded-2xl bg-raised px-1">

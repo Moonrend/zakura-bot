@@ -64,12 +64,15 @@ test("drafts belong to agents and switching identity clears old channel data", (
   assert.equal(state.selectedId, "");
 });
 
-test("streaming updates previews and unread after leaving the conversation; replay does not re-mark read", () => {
+test("only a completed delivery updates previews and unread after leaving the conversation", () => {
   let state = initial();
   state = chatReducer(state, { type: "message", message: { ...reply("r", "a", ""), streaming: true } });
   assert.equal(state.agents[0].unread, false);
   state = chatReducer(state, { type: "select", agentId: "b" });
   state = chatReducer(state, { type: "message_delta", agentId: "a", messageId: "r", delta: "New reply" });
+  assert.equal(state.agents[0].unread, false);
+  assert.notEqual(state.agents[0].preview, "New reply");
+  state = chatReducer(state, { type: "message_done", agentId: "a", messageId: "r" });
   assert.equal(state.agents[0].unread, true);
   assert.equal(state.agents[0].preview, "New reply");
   state = chatReducer(state, { type: "select", agentId: "a" });
@@ -337,6 +340,9 @@ test("older history interleaved with live replies preserves read state and chron
   state = chatReducer(state, { type: "message", message: { ...reply("stream", "a", "", 101), streaming: true } });
   state = chatReducer(state, { type: "select", agentId: "b" });
   state = chatReducer(state, { type: "message_delta", agentId: "a", messageId: "stream", delta: "New tokens" });
+  assert.equal(state.agents[0].unread, false);
+  assert.notEqual(state.agents[0].preview, "New tokens");
+  state = chatReducer(state, { type: "message_done", agentId: "a", messageId: "stream" });
   assert.equal(state.agents[0].unread, true);
   state = chatReducer(state, { type: "agents", agents: [agents[1]] });
   assert.equal(state.readThroughByAgent.a, undefined);
