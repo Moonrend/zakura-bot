@@ -121,7 +121,7 @@ export default function HomeScreen() {
         <View className="flex-1" accessibilityViewIsModal style={Platform.OS === "web" ? { maxHeight: height } : undefined}>
           <Pressable className="absolute inset-0 bg-black/60" onPress={() => setSidebarOpen(false)}
             accessible={false} focusable={false} />
-          <View ref={setDrawerRemovalRef} className="h-full" style={{ width: Math.min(320, Math.max(240, width - 48)) }}>
+          <View ref={setDrawerRemovalRef} className="h-full" style={{ width }}>
             <AgentSidebar {...filters} />
           </View>
         </View>

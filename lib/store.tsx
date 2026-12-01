@@ -244,13 +244,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
     // Management access follows the signed-in account's own role: ask once per connection.
     if (!nextSettings.useMockChannel) {
-      const scope = JSON.stringify([channelScope(nextSettings), nextSettings.spaceId]);
       void (async () => {
         const token = await getToken();
         const account = await zakuraRequest<unknown>(nextSettings.zakuraBaseUrl, mePath(),
           { headers: { Authorization: `Bearer ${token}` } });
         const me = parseAccountInfo(account);
-        if (channelScope(settingsRef.current) === scope) {
+        if (clientRef.current === client) {
           setCanManage(me.canManage);
           const userId = (account as { user?: { id?: unknown } } | null)?.user?.id;
           const resolved = typeof userId === "string" && userId ? userId : null;
@@ -262,8 +261,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void (async () => {
         const token = await getToken();
         const rows = await listSpaces(nextSettings.zakuraBaseUrl, token);
-        if (channelScope(settingsRef.current) === scope) setSpaces(rows);
-      })().catch(() => setSpaces([]));
+        if (clientRef.current === client) setSpaces(rows);
+      })().catch(() => { if (clientRef.current === client) setSpaces([]); });
     }
   }, [dispatch]);
 
