@@ -240,7 +240,7 @@ function roster(value: unknown): Agent[] {
     requireValid(item.bindingId === undefined || id(item.bindingId));
     requireValid(optionalString(item.description));
     requireValid(optionalString(item.spaceId) && optionalString(item.spaceName));
-    requireValid(optionalBounded(item.avatarColor, 64) && optionalBounded(item.avatarShape, 32) && optionalBounded(item.avatarUrl, 2048));
+    requireValid(optionalBounded(item.avatarColor ?? undefined, 64) && optionalBounded(item.avatarShape ?? undefined, 32) && optionalBounded(item.avatarUrl ?? undefined, 2048));
     let capabilities: Agent["capabilities"];
     if (item.capabilities !== undefined) {
       requireValid(record(item.capabilities) && typeof item.capabilities.files === "boolean" &&

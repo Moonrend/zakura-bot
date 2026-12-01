@@ -27,7 +27,7 @@ export function Composer({ agentName, busy, deliveryPending = false, agentOfflin
   const text = draftsByAgent[selectedId] ?? "";
   const attachments = attachmentsByAgent[selectedId] ?? [];
   const queued = (messagesByAgent[selectedId] ?? []).filter((message) => message.role === "user" && message.queued);
-  const filesAvailable = !settings.useMockChannel && !!agents.find((agent) => agent.id === selectedId)?.capabilities?.files;
+  const filesAvailable = !settings.useMockChannel && agents.some((agent) => agent.id === selectedId);
   const { height: windowHeight } = useWindowDimensions();
   // Leave room for connection recovery controls in short windows. Longer
   // drafts scroll inside the input and expand again when more height returns.

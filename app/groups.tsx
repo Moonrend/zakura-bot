@@ -30,18 +30,20 @@ export default function GroupsScreen() {
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save groups."); }
     finally { setSaving(false); }
   }
+  const groupSpace = settings.spaceId ?? agents.find(agent => agent.id === members[0])?.spaceId;
+  const availableMembers = agents.filter(agent => !groupSpace || agent.spaceId === groupSpace);
   const disabled = saving || !groupsReady;
   return <ScrollView className="flex-1 bg-app" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: Math.max(insets.top, 12), paddingBottom: Math.max(insets.bottom, 24), maxWidth: 680, width: "100%", alignSelf: "center" }}>
     <View className="mb-4 flex-row items-center">
       <Pressable accessibilityRole="button" accessibilityLabel="Close groups" className={CIRCLE} onPress={() => router.dismissTo("/")}><X size={20} color={ICON} /></Pressable>
     </View>
-    {canManage && settings.spaceId && agents.length >= 2 && <View className="mb-5 rounded-xl bg-panel p-4">
+    {canManage && agents.length >= 2 && <View className="mb-5 rounded-xl bg-panel p-4">
       <Text accessibilityRole="header" className="mb-2 text-lg font-semibold text-ink">New group chat</Text>
       <TextInput value={chatName} onChangeText={setChatName} maxLength={100} placeholder="Group chat name" accessibilityLabel="Group chat name" className="min-h-11 border-b border-hairline text-base text-ink" />
-      {agents.map(agent => <Pressable key={agent.id} accessibilityRole="checkbox" accessibilityState={{ checked: members.includes(agent.id) }} disabled={!members.includes(agent.id) && members.length >= 8} onPress={() => setMembers(members.includes(agent.id) ? members.filter(id => id !== agent.id) : [...members, agent.id])} className="min-h-11 flex-row items-center justify-between"><Text className="text-base text-ink">{agent.name}</Text>{members.includes(agent.id) && <Check size={18} color={ICON}/>}</Pressable>)}
+      {availableMembers.map(agent => <Pressable key={agent.id} accessibilityRole="checkbox" accessibilityState={{ checked: members.includes(agent.id) }} disabled={!members.includes(agent.id) && members.length >= 8} onPress={() => setMembers(members.includes(agent.id) ? members.filter(id => id !== agent.id) : [...members, agent.id])} className="min-h-11 flex-row items-center justify-between"><Text className="text-base text-ink">{agent.name}</Text>{members.includes(agent.id) && <Check size={18} color={ICON}/>}</Pressable>)}
       <Pressable accessibilityRole="button" disabled={saving || members.length < 2 || !chatName.trim()} className={cn("min-h-11 items-center justify-center rounded-lg bg-ink", (saving || members.length < 2 || !chatName.trim()) && "opacity-40")} onPress={async () => {
         setSaving(true); setError(null);
-        try { await request("/api/zakurabot/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: chatName, members, spaceId: settings.spaceId }) }); await reconnect(); router.dismissTo("/"); }
+        try { await request("/api/zakurabot/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: chatName, members, spaceId: groupSpace }) }); await reconnect(); router.dismissTo("/"); }
         catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
         finally { setSaving(false); }
       }}><Text className="font-semibold text-app">Create group chat</Text></Pressable>
