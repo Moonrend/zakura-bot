@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Alert, ActionSheetIOS, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowUp, Plus, ChevronLeft } from "lucide-react-native";
 import { useStore } from "@/lib/store";
@@ -37,6 +37,23 @@ export function BotThread({ id }: { id: string }) {
     sending.current = true;
     try { if (await store.send(text, id, files.map(f => f.file!))) { store.clearDraft(id, text); store.clearAttachments(id, files.map(f => f.id)); setError(""); } }
     finally { sending.current = false; }
+  }
+  async function attach(images: boolean) {
+    try { store.addAttachments(id, await pickFiles(images)); setError(""); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "文件选择失败"); }
+  }
+  function chooseAttachment() {
+    if (Platform.OS === "web") { void attach(false); return; }
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions({ options: ["取消", "照片", "文件"], cancelButtonIndex: 0 }, index => {
+        if (index === 1 || index === 2) void attach(index === 1);
+      });
+      return;
+    }
+    Alert.alert("添加附件", undefined, [
+      { text: "取消", style: "cancel" }, { text: "照片", onPress: () => void attach(true) },
+      { text: "文件", onPress: () => void attach(false) },
+    ]);
   }
   async function earlier() {
     if (!rows.length || !store.canLoadHistory || cursor.current === null || loading.current) return;
@@ -78,7 +95,7 @@ export function BotThread({ id }: { id: string }) {
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
     <View className="mx-2 flex-row items-end gap-1 rounded-2xl bg-raised px-1">
-      <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center" onPress={async () => {try {store.addAttachments(id,await pickFiles(false));setError("");} catch(cause){setError(cause instanceof Error ? cause.message : "文件选择失败");}}}><Plus size={20} color="#b3b3b3"/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center" onPress={chooseAttachment}><Plus size={20} color="#b3b3b3"/></Pressable>
       <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor="#8f8f8f" className="max-h-32 min-h-11 flex-1 py-2.5 text-base text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center rounded-xl active:bg-raised-hover"><ArrowUp size={22} color={enabled ? "#fcfcfc" : "#777777"}/></Pressable>
     </View>
