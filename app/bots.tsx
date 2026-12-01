@@ -38,7 +38,7 @@ export default function BotsScreen() {
     return () => { cancelled = true; };
   }, [selectedId, sessionAction]);
   useEffect(() => {
-    setEditing(false); setCreating(false); setConfirmingDelete(false);
+    setEditing(false); setConfirmingDelete(false);
   }, [selectedId]);
   async function operate(action: keyof typeof ACTIONS) {
     if (!selected || pending) return;

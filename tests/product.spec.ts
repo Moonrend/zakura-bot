@@ -169,6 +169,7 @@ test("first launch signs in through Zakura's OAuth, persists only metadata local
   await expect(page.getByRole("textbox", { name: /Message Bot/ })).toBeVisible();
   await page.getByRole("button", { name: "Open settings", exact: true }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Connect to Zakura" })).toBeVisible();
   expect(revoked).toEqual(["refresh-1"]);
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("refresh-1");
