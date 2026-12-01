@@ -13,7 +13,7 @@ async function connectFiles(page: Page) {
   await page.routeWebSocket("**/api/zakurabot/ws", (socket) => socket.onMessage((raw) => {
     const frame = JSON.parse(String(raw));
     if (frame.type === "hello") socket.send(JSON.stringify({ type: "ready", protocol: 1, agents: [
-      { id: "bot", name: "Research", status: "idle", capabilities: { files: false, desktop: false, interactions: true } },
+      { id: "bot", name: "Research", status: "idle", avatarColor: null, avatarShape: null, avatarUrl: null, capabilities: { files: false, desktop: false, interactions: true } },
       { id: "other", name: "Other", status: "idle", capabilities: { files: true, desktop: false, interactions: false } },
     ] }));
     if (frame.type === "send") {
