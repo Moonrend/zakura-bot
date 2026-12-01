@@ -53,8 +53,8 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   const spaceAgents = useMemo(() => filterAgentsBySpace(agents, settings.spaceId), [agents, settings.spaceId]);
   const boundAgents = useMemo(() => spaceAgents.filter((agent) => !hiddenBots.includes(agent.id)), [spaceAgents, hiddenBots]);
   const hiddenAgents = useMemo(() => hiddenBots
-    .map((id) => agents.find((agent) => agent.id === id))
-    .filter((agent): agent is Agent => !!agent), [agents, hiddenBots]);
+    .map((id) => spaceAgents.find((agent) => agent.id === id))
+    .filter((agent): agent is Agent => !!agent), [spaceAgents, hiddenBots]);
   const allHidden = spaceAgents.length > 0 && boundAgents.length === 0;
   const duplicating = !!duplicatingId || !!duplicate;
   const unreadCount = boundAgents.filter((agent) => agent.unread).length;
@@ -142,6 +142,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
         <Pressable onPress={() => open("/settings")} className={circle} accessibilityRole="button" accessibilityLabel="Open settings">
           <Text className="text-[15px] font-semibold text-ink-secondary">{initials}</Text>
         </Pressable>
+        <View className="mx-3 min-w-0 flex-1"><Text numberOfLines={1} className="text-xs text-ink-secondary">{settings.spaceName || "Zakura"}</Text><Text accessibilityRole="header" className="text-xl font-semibold text-ink">Bots</Text></View>
         <Text accessibilityLiveRegion="polite" style={SR_ONLY}>{connectionLabel}</Text>
         <View className="flex-row items-center gap-2">
           <Pressable onPress={() => open("/groups")} className={circle} accessibilityRole="button" accessibilityLabel="Manage groups">

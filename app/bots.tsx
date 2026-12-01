@@ -7,7 +7,7 @@ import { useStore } from "@/lib/store";
 import { BlobAvatar } from "@/components/BlobAvatar";
 import { AgentForm } from "@/components/AgentForm";
 import { cn } from "@/lib/cn";
-import { groupAgentsBySpace } from "@/lib/agents";
+import { filterAgentsBySpace, groupAgentsBySpace } from "@/lib/agents";
 import { avatarFields } from "@/lib/avatar";
 
 const CIRCLE = "h-11 w-11 items-center justify-center rounded-full bg-raised active:bg-raised-hover";
@@ -28,8 +28,9 @@ export default function BotsScreen() {
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const selected = agents.find((row) => row.id === selectedId);
-  const visibleAgents = agents.filter((agent) => !hiddenBots.includes(agent.id));
+  const scopedAgents = filterAgentsBySpace(agents, settings.spaceId);
+  const selected = scopedAgents.find((row) => row.id === selectedId);
+  const visibleAgents = scopedAgents.filter((agent) => !hiddenBots.includes(agent.id));
   useEffect(() => {
     if (!selectedId) return;
     let cancelled = false;
