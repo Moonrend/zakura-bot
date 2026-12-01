@@ -95,7 +95,7 @@ export function MessageBubble({ message, replyTarget, onRetry, onDelete, onFocus
   );
 }
 
-function ReactionPills({ testID, pills, onToggle }: {
+export function ReactionPills({ testID, pills, onToggle }: {
   testID: string; pills: ReactionPill[]; onToggle: (emoji: string) => void;
 }) {
   return <View testID={testID} className="mt-1 flex-row flex-wrap gap-1">
@@ -110,7 +110,7 @@ function ReactionPills({ testID, pills, onToggle }: {
   </View>;
 }
 
-function ReactionPicker({ mine, onToggle }: { mine?: string; onToggle: (emoji: string) => void }) {
+export function ReactionPicker({ mine, onToggle }: { mine?: string; onToggle: (emoji: string) => void }) {
   const [more, setMore] = useState(false);
   return (
     <View className="mt-1.5 max-w-full flex-row flex-wrap items-center gap-0.5 rounded-xl border border-hairline bg-panel p-1">
