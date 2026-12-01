@@ -214,13 +214,14 @@ export function ChatPane({ agentListButtonRef, onOpenInfo }: { agentListButtonRe
     const keydown = (event: KeyboardEvent) => {
       if (!node || node.scrollHeight <= node.clientHeight || event.defaultPrevented || event.altKey || event.metaKey) return;
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.key === "End" && event.target === node) { event.preventDefault(); pinToLatest(); return; }
       // Native keyboard scrolling starts after keydown. Waiting for onScroll
       // lets a pending composer-resize follow move Home's target off the top.
       if (["Home", "PageUp", "ArrowUp"].includes(event.key) || (event.key === " " && event.shiftKey && event.target === node)) pauseFollowing();
     };
     node?.addEventListener("keydown", keydown);
     return () => node?.removeEventListener("keydown", keydown);
-  }, [selectedId, pauseFollowing]);
+  }, [selectedId, pauseFollowing, pinToLatest]);
 
   const followIfNearEnd = useCallback(() => {
     if (readingSelection.current) return;

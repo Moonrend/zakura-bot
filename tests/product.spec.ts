@@ -73,7 +73,7 @@ test("signed-in accounts create, edit and delete agents from the bot manager", a
     session: { agentId: "scout", bindingId: "auto-binding", sessionId: null, status: "not_started" } } }));
   await page.route("**/api/agents", async (route) => {
     if (route.request().method() === "POST") {
-      expect(route.request().postDataJSON()).toMatchObject({ name: "Scout", enableComputer: true });
+      expect(route.request().postDataJSON()).toMatchObject({ name: "Scout", createApiKey: false });
       socket?.send(JSON.stringify({ type: "agents", agents }));
       return route.fulfill({ status: 201, json: { id: "scout", name: "Scout", slug: "scout", description: "Scans the news", enableComputer: true, enableMemory: false } });
     }
@@ -103,10 +103,9 @@ test("signed-in accounts create, edit and delete agents from the bot manager", a
   await page.goto("/");
   await page.getByRole("button", { name: "Manage bots", exact: true }).click();
   await expect(page.getByText("No agents yet. Create one below.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Create agent", exact: true }).click();
+  await page.getByRole("button", { name: "New agent", exact: true }).first().click();
   await page.getByRole("textbox", { name: "Agent name", exact: true }).fill("Scout");
   await page.getByRole("textbox", { name: "Agent description", exact: true }).fill("Scans the news");
-  await page.getByRole("button", { name: "Toggle computer environment", exact: true }).click();
   await page.getByRole("button", { name: "Create agent", exact: true }).click();
   await expect(page.getByText("Scout is ready. Open its conversation to start talking.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Manage Scout", exact: true }).click();
@@ -114,7 +113,7 @@ test("signed-in accounts create, edit and delete agents from the bot manager", a
   await page.getByRole("button", { name: "Edit agent", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Agent name", exact: true })).toHaveValue("Scout");
   await page.getByRole("textbox", { name: "Agent name", exact: true }).fill("Scout Prime");
-  await page.getByRole("button", { name: "Save agent", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByText("Agent saved. The roster updates in a moment.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Manage Scout Prime", exact: true }).click();
   await page.getByRole("button", { name: "Delete agent", exact: true }).click();
@@ -134,7 +133,7 @@ test("first launch signs in through Zakura's OAuth, persists only metadata local
     expect(input.grant_types).toContain("authorization_code");
     return route.fulfill({ status: 201, json: { client_id: `client-${identity}` } });
   });
-  await page.route("**/authorize**", async (route) => {
+  await context.route("**/authorize**", async (route) => {
     const url = new URL(route.request().url());
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
@@ -144,12 +143,9 @@ test("first launch signs in through Zakura's OAuth, persists only metadata local
     const origin = url.origin;
     return route.fulfill({ contentType: "text/html", body: `<script>location.replace('/oauth/callback?code=${code}&state=${encodeURIComponent(state)}&iss=${encodeURIComponent(origin)}');</script>` });
   });
+  await page.route("**/token/revoke", route => { revoked.push(new URLSearchParams(route.request().postData() || "").get("token") || ""); return route.fulfill({ json: { revoked: true } }); });
   await page.route("**/token", async (route) => {
-    const input = route.request().postDataJSON() as Record<string, string>;
-    if (route.request().url().includes("/token/revoke")) {
-      revoked.push(input.token);
-      return route.fulfill({ json: { revoked: true } });
-    }
+    const input = Object.fromEntries(new URLSearchParams(route.request().postData() || ""));
     expect(input.grant_type).toBe("authorization_code");
     expect(input.code).toMatch(/^oauth-code-\d$/);
     expect(input.code_verifier).toMatch(/^[0-9a-f]{64}$/);

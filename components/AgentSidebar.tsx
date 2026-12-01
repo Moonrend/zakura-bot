@@ -206,7 +206,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
 
         <View className="px-2">
           {visible.length === 0 ? (
-            <View className="items-center px-4 py-8" accessibilityLiveRegion="polite">
+            <View className="items-center px-5 py-8" accessibilityLiveRegion="polite">
               {!query.trim() && allHidden ? <EyeOff size={24} color="#b8b8b8" />
                 : unreadOnly && !query ? <CheckCheck size={24} color="#b8b8b8" /> : <Search size={24} color="#b8b8b8" />}
               <Text className="mt-3 w-full text-center text-[14px] font-semibold text-ink" numberOfLines={2}>

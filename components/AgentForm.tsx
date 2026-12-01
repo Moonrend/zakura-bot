@@ -92,10 +92,10 @@ export function AgentForm({ agent, onSaved, onCancel }: {
   }
 
   return <View className="gap-4">
-    <Field label="Name" value={name} onChangeText={(value) => { setName(value); if (attempted) setAttempted(false); }}
+    <Field accessibilityLabel="Agent name" label="Name" value={name} onChangeText={(value) => { setName(value); if (attempted) setAttempted(false); }}
       placeholder="Agent name" maxLength={120} autoCapitalize="none" autoCorrect={false}
       error={attempted ? nameProblem ?? undefined : undefined} />
-    <Field label="Description" value={description} onChangeText={setDescription} placeholder="What should this agent do?"
+    <Field accessibilityLabel="Agent description" label="Description" value={description} onChangeText={setDescription} placeholder="What should this agent do?"
       maxLength={4000} multiline style={{ minHeight: 88, textAlignVertical: "top" }} />
     {!editing ? <View className="overflow-hidden rounded-2xl bg-inset">
       <Pressable accessibilityRole="button" accessibilityLabel="Customize avatar"
