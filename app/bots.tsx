@@ -112,7 +112,6 @@ export default function BotsScreen() {
             onSaved={() => { setEditing(false); setNotice("Agent saved. The roster updates in a moment."); }} />
         </View> : <>
           {selected.description || selected.title ? <Text className="px-4 pt-4 text-[15px] leading-6 text-ink">{selected.description || selected.title}</Text> : null}
-          <Text selectable className="px-4 pt-3 text-[13px] text-ink-secondary">Binding: {selected.bindingId ?? sessions[selected.id]?.bindingId ?? "Provided by Zakura"}</Text>
           {capabilities ? <Text className="px-4 pt-1 text-[13px] text-ink-secondary">{capabilities}</Text> : null}
           <Text className="px-4 pb-4 pt-3 text-[15px] text-ink">Session: {sessions[selected.id]?.status?.replace("_", " ") ?? "Loading…"}</Text>
           {(Object.keys(ACTIONS) as Array<keyof typeof ACTIONS>).map((action) => <Pressable key={action} disabled={!!pending || connection !== "connected" || selected.status === "offline"}

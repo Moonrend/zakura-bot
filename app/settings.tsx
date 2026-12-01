@@ -119,12 +119,13 @@ export default function SettingsScreen() {
 
       {spaces.length > 0 ? <Card>
         <Text className="px-4 pt-3 pb-1 text-[13px] text-ink-secondary">Space</Text>
-        {spaces.map((space, index) => {
-          const active = settings.spaceId ? settings.spaceId === space.id : space.slug === "default";
+        <Pressable accessibilityRole="button" onPress={() => { void switchSpace(null).catch((cause: Error) => setError(cause.message)); }}><Row first><Text className="flex-1 text-[17px] text-ink">All spaces</Text>{!settings.spaceId && <Check size={18} color="#fcfcfc" />}</Row></Pressable>
+        {spaces.map((space) => {
+          const active = settings.spaceId === space.id;
           return <Pressable key={space.id} accessibilityRole="button" accessibilityLabel={`Switch to space ${space.name}`}
             onPress={() => { void switchSpace(space).catch((cause: Error) => setError(cause.message)); }}
             className="active:bg-raised/40">
-            <Row first={index === 0}>
+            <Row>
               <View className="min-w-0 flex-1">
                 <Text className="text-[17px] text-ink" numberOfLines={1}>{space.name}</Text>
                 <Text className="mt-0.5 text-[13px] text-ink-secondary" numberOfLines={1}>

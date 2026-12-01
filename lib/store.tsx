@@ -10,7 +10,7 @@ import { chatReducer, emptyChatState, isAgentWorking, previewFromMessages, type 
 import { loadSettings, saveSettings, loadProfiles, saveProfile, readCredentials, writeCredentials, removeProfile } from "./settings";
 import { CredentialSession, instanceUrl, refreshOAuthToken, revokeOAuthToken, zakuraRequest, zakuraBinaryRequest,
   tokensFromOAuth, type InstanceProfile, type OAuthTokens, type ZakuraBinary } from "./auth";
-import { agentPath, agentsPath, listSpaces, mePath, parseAccountInfo, parseAgentDetail, resolveSpaceId, type AgentDraft, type ManagedAgent, type SpaceInfo } from "./agents";
+import { agentPath, agentsPath, listSpaces, mePath, parseAccountInfo, parseAgentDetail, type AgentDraft, type ManagedAgent, type SpaceInfo } from "./agents";
 import { DEFAULT_SETTINGS, type Agent, type AppSettings, type ChatMessage, type BotSession, type InteractionAnswer, type MessageAttachment } from "./types";
 import { emptyGroups, reduceGroups, type BotGroups, type GroupAction } from "./groups";
 import { loadGroups, saveGroups } from "./group-storage";
@@ -41,7 +41,7 @@ type StoreValue = {
   reportAuthError: (message: string) => void;
   /** 服务端 space 列表；空数组 = 旧服务端（无 spaces），隐藏选择器 */
   spaces: SpaceInfo[];
-  switchSpace: (space: SpaceInfo) => Promise<void>;
+  switchSpace: (space: SpaceInfo | null) => Promise<void>;
   completeSignIn: (baseUrl: string, clientId: string, tokens: OAuthTokens) => Promise<void>;
   switchInstance: (id: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -416,7 +416,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { nextBefore: cursor ?? null, added };
   }, [dispatch]);
   const uploadFile = useCallback(async (agentId: string, file: PickedFile, signal: AbortSignal) => {
-    if (!stateRef.current.agents.some((agent) => agent.id === agentId && agent.capabilities?.files)) throw new Error("File uploads are unavailable for this bot.");
+    if (!stateRef.current.agents.some((agent) => agent.id === agentId)) throw new Error("File uploads are unavailable for this bot.");
     validatePickedFiles([file]);
     const body = new FormData();
     if (Platform.OS === "web") {
@@ -680,9 +680,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [handleAuthFailure]);
 
   // 切换绑定的 Space：按账号持久化；roster / 管理页 / 会话随之重载
-  const switchSpace = useCallback(async (space: SpaceInfo) => {
-    await saveSpaceId(channelScope(settingsRef.current), space.id);
-    await updateSettings({ spaceId: space.id, spaceName: space.name });
+  const switchSpace = useCallback(async (space: SpaceInfo | null) => {
+    await saveSpaceId(channelScope(settingsRef.current), space?.id ?? null);
+    await updateSettings({ spaceId: space?.id, spaceName: space?.name });
   }, [updateSettings, reconnect]);
 
   // 按账号恢复已选 Space；没有保存过则自动选中默认/第一个 space。
@@ -692,11 +692,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     void (async () => {
       const saved = await loadSpaceId(scope).catch(() => null);
-      const next = resolveSpaceId(spaces, saved);
-      if (cancelled || !next) return;
-      if (settingsRef.current.spaceId === next) { await saveSpaceId(scope, next); return; }
+      const next = spaces.find(row => row.id === saved)?.id;
+      if (cancelled || settingsRef.current.spaceId === next) return;
       const space = spaces.find((row) => row.id === next);
-      await saveSpaceId(scope, next);
       await updateSettings({ spaceId: next, spaceName: space?.name });
     })().catch(() => undefined);
     return () => { cancelled = true; };
@@ -709,7 +707,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       label: new URL(base).hostname, clientId };
     await saveProfile(profile, credentials);
     await updateSettings({ zakuraBaseUrl: base, authToken: credentials.accessToken, profileId: profile.id,
-      useMockChannel: false, onboardingComplete: true });
+      useMockChannel: false, onboardingComplete: true, spaceId: undefined, spaceName: undefined });
   }, [updateSettings]);
 
   const switchInstance = useCallback(async (id: string) => {
@@ -717,7 +715,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const credentials = profile ? await readCredentials(id) : null;
     if (!profile || !credentials) throw new Error("This instance needs a new login. Use Add instance to sign in.");
     await updateSettings({ zakuraBaseUrl: profile.baseUrl, authToken: credentials.accessToken, profileId: id,
-      useMockChannel: false, onboardingComplete: true });
+      useMockChannel: false, onboardingComplete: true, spaceId: undefined, spaceName: undefined });
   }, [updateSettings]);
 
   const signOut = useCallback(async () => {
