@@ -14,7 +14,7 @@ export function BotThread({ id }: { id: string }) {
   const files = store.attachmentsByAgent[id] || [];
   const agent = store.agents.find(row => row.id === id);
   const history = store.messagesByAgent[id] || [];
-  const rows = history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant" && !m.streaming && !/^bot:[^:]+$|^member:/.test(m.id))) && (m.text || m.attachments?.length)).slice().reverse();
+  const rows = history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant" && !m.streaming)) && (m.text || m.attachments?.length)).slice().reverse();
   const busy = store.typing[id];
   const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const sending = useRef(false);

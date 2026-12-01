@@ -317,6 +317,7 @@ function decodeFrame(frame: RecordValue): ServerFrame | null {
         attachments: attachments(payload.attachments), actions: links(payload.actions), card: card(payload.card),
         ...(payload.interaction === undefined ? {} : { interaction: decodeInteraction(payload.interaction) }),
       };
+      if (/^bot:[^:]+$|^member:/.test(frame.messageId)) return null;
       requireValid(payload.kind !== "card" || payload.card !== undefined);
       requireValid(message.text?.trim() || message.streaming || message.interrupted || message.attachments?.length || message.actions?.length || message.card || message.interaction);
       return { type: "chat_reply", message };

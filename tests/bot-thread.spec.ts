@@ -1,0 +1,24 @@
+import { expect, test } from "@playwright/test";
+
+test("bot conversation displays deliveries and generic run state", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("zakura-bot.settings.v1", JSON.stringify({ zakuraBaseUrl: location.origin, authToken: "test-token", useMockChannel: false })));
+  let emit: (event: object) => void = () => { throw new Error("channel not connected"); };
+  await page.routeWebSocket("**/api/zakurabot/ws", socket => {
+    emit = event => socket.send(JSON.stringify(event));
+    socket.onMessage(raw => { if (JSON.parse(String(raw)).type === "hello") emit({ type: "ready", protocol: 1, agents: [{ id: "one", name: "Scout", status: "idle" }] }); });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("textbox", { name: "消息", exact: true })).toBeVisible();
+  const reply = (messageId: string, text: string) => emit({ type: "chat_reply", agentId: "one", messageId, createdAt: Date.now(), payload: { text } });
+  reply("bot:run", "Internal final");
+  reply("bot:run:call", "Delivered");
+  await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
+  await expect(page.getByText("Internal final", { exact: true })).toHaveCount(0);
+  emit({ type: "typing", agentId: "one", active: true });
+  await expect(page.getByText("正在思考…")).toBeVisible();
+  emit({ type: "typing", agentId: "one", active: true, executing: true });
+  await expect(page.getByText("正在执行…")).toBeVisible();
+  emit({ type: "typing", agentId: "one", active: false });
+  await expect(page.getByText("正在执行…")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Copy message|Retry message|Stop generating/ })).toHaveCount(0);
+});
