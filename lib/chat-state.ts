@@ -59,7 +59,7 @@ export type ChatAction = ChannelEvent
   | { type: "dismiss_error"; error: ChannelError };
 
 function visibleContent(message: ChatMessage): boolean {
-  return message.kind === "text" && !!(message.text?.trim() || message.card || message.interaction || message.attachments?.length || message.actions?.length);
+  return message.kind === "text" && !(message.role === "assistant" && (message.streaming || message.interrupted)) && !!(message.text?.trim() || message.card || message.interaction || message.attachments?.length || message.actions?.length);
 }
 
 function activeOutput(message: ChatMessage): boolean {

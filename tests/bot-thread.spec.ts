@@ -20,6 +20,12 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   await expect(page.getByText("正在思考…")).toBeVisible();
   emit({ type: "typing", agentId: "one", active: true, executing: true });
   await expect(page.getByText("正在执行…")).toBeVisible();
+  emit({type:"chat_reply", agentId:"one",messageId:"bot:run:second",createdAt:Date.now(),streaming:true,payload:{text:"private partial"}});
+  emit({type:"message_delta",agentId:"one",messageId:"bot:run:second",delta:" reply"});
+  await expect(page.getByText("private partial reply", {exact:true})).toHaveCount(0);
+  emit({type:"message_done",agentId:"one",messageId:"bot:run:second"});
+  await expect(transcript.getByText("private partial reply", {exact:true})).toBeVisible();
+  await expect(page.getByText("正在执行…")).toBeVisible();
   emit({ type: "typing", agentId: "one", active: false });
   await expect(page.getByText("正在执行…")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Copy message|Retry message|Stop generating/ })).toHaveCount(0);

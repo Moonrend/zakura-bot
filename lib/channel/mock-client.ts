@@ -28,7 +28,6 @@ function sleep(ms: number): Promise<void> {
 
 interface ActiveTurn {
   generation: number;
-  replyId?: string;
   tool?: ChatMessage;
 }
 
@@ -103,14 +102,6 @@ export class MockZakuraChannelClient implements ZakuraChannelClient {
     if (turn.tool?.tool?.ok === undefined && turn.tool?.tool) {
       this.emitter.emit({ type: "tool_activity", agentId, message: { ...turn.tool,
         tool: { ...turn.tool.tool, interrupted: true, detail: "Stopped" } } });
-    }
-    if (turn.replyId) {
-      this.emitter.emit({
-        type: "message_done",
-        agentId,
-        messageId: turn.replyId,
-        interrupted,
-      });
     }
     this.emitter.emit({ type: "typing", agentId, active: false });
   }
@@ -211,27 +202,7 @@ export class MockZakuraChannelClient implements ZakuraChannelClient {
     }
 
     const replyId = uid("asst");
-    turn.replyId = replyId;
-    const full = mockReplyFor(text, slow);
-    this.emitter.emit({
-      type: "message",
-      message: {
-        id: replyId,
-        agentId,
-        role: "assistant",
-        kind: "text",
-        text: "",
-        createdAt: Date.now(),
-        streaming: true,
-      },
-    });
-
-    for (const chunk of chunkText(full, slow ? 6 : 12)) {
-      await sleep(slow ? 60 : 35);
-      if (!this.isCurrent(agentId, generation)) return;
-      this.emitter.emit({ type: "message_delta", agentId, messageId: replyId, delta: chunk });
-    }
-
+    this.emitter.emit({ type: "message", message: { id: replyId, agentId, role: "assistant", kind: "text", text: mockReplyFor(text, slow), createdAt: Date.now() } });
     turn.tool = { ...toolRunning, tool: { name: "chat_reply", ok: true, detail: "Delivered" } };
     this.emitter.emit({ type: "tool_activity", agentId, message: turn.tool });
     this.turns.delete(agentId);
@@ -246,23 +217,10 @@ export class MockZakuraChannelClient implements ZakuraChannelClient {
   }
 }
 
-function chunkText(text: string, size: number): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < text.length; i += size) out.push(text.slice(i, i + size));
-  return out;
-}
-
 function mockReplyFor(userText: string, slow: boolean): string {
   const t = userText.trim().toLowerCase();
   if (slow) {
-    return (
-      "这是一条较长的模拟回复，用来测试 Stop 按钮与流式渲染。" +
-      "Zakura 远程会话里，agent 每次对用户可见的输出都必须调用 `chat_reply`；" +
-      "本客户端只把 chat_reply 渲染为气泡，运行中最多显示 Working…，不会展开工具名或详情。" +
-      "你可以随时点击右侧的停止按钮中断本轮回复。" +
-      "\n\nThe stream will keep going for a few more seconds so you can try interrupting it. " +
-      "Interrupted replies keep the text received so far and are marked as stopped."
-    );
+    return "处理完成。";
   }
   if (/\b(hello|hi|hey)\b/.test(t) || t.includes("你好")) {
     return "你好！现在是演示模式。你可以发送消息、切换对话，或在 Settings 连接你的 Zakura Agent。";
@@ -271,9 +229,9 @@ function mockReplyFor(userText: string, slow: boolean): string {
     return "先在 Zakura 给 Agent 添加 Zakura Bot 绑定并创建设备。再打开左下角 Settings，填写设备的 Base URL 与 Token，关闭「Use mock channel」。没有配置服务器时，可以继续使用演示模式。";
   }
   if (t.includes("help") || t.includes("帮助")) {
-    return "试试这些：\n• 发送包含 “slow” 的消息 → 长流式回复，测试 Stop\n• 发送包含 “fail” 的消息 → 错误横幅（不展示工具名）\n• 切换 agent 看未读小点与预览更新";
+    return "试试这些：\n• 发送包含 “slow” 的消息 → 演示任务回复\n• 发送包含 “fail” 的消息 → 错误横幅（不展示工具名）\n• 切换 agent 看未读小点与预览更新";
   }
-  return `收到：「${userText.slice(0, 200)}」\n\n这是 mock 流式回复。真正绑定后，Zakura 会在远程会话里调用 \`chat_reply\`，把可见消息推送到本客户端。`;
+  return `收到：「${userText.slice(0, 200)}」`;
 }
 
 export function createDemoMessages(agentId: string): ChatMessage[] {

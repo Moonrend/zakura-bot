@@ -14,7 +14,7 @@ export function BotThread({ id }: { id: string }) {
   const files = store.attachmentsByAgent[id] || [];
   const agent = store.agents.find(row => row.id === id);
   const history = store.messagesByAgent[id] || [];
-  const rows = useMemo(() => history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant")) && (m.text || m.attachments?.length)).reverse(), [history]);
+  const rows = useMemo(() => history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant" && !m.streaming && !m.interrupted)) && (m.text || m.attachments?.length)).reverse(), [history]);
   const busy = store.typing[id];
   const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const sending = useRef(false);
@@ -41,7 +41,7 @@ export function BotThread({ id }: { id: string }) {
       {item.attachments?.map((file,i) => <AttachmentCard key={file.id || i} file={file} agentId={id} />)}
       {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
     </View>} />
-    {busy && <Text accessibilityLiveRegion="polite" className="px-4 py-1 text-xs text-ink-secondary">{executing ? "正在执行…" : "正在思考…"}</Text>}
+    {(busy || history.some(m => m.pending)) && <Text accessibilityLiveRegion="polite" className="px-4 py-1 text-xs text-ink-secondary">{executing ? "正在执行…" : "正在思考…"}</Text>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
     <View className="mx-2 flex-row items-end gap-1 rounded-2xl bg-raised px-1">
