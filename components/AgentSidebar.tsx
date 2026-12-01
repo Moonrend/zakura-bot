@@ -27,7 +27,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   setUnreadOnly: (unreadOnly: boolean) => void;
 }) {
   const { agents, selectedId, selectAgent, messagesByAgent, draftsByAgent, typing, connection, transportLabel, setSidebarOpen, groups,
-    profiles, settings, updateGroups, hiddenBots, setAgentHidden, setAgentUnread, canManage, updateAgent, deleteAgent, duplicateAgent } = useStore();
+    profiles, settings, spaces, switchSpace, updateGroups, hiddenBots, setAgentHidden, setAgentUnread, canManage, updateAgent, deleteAgent, duplicateAgent } = useStore();
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -35,6 +35,8 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   const pinSearch = height >= 400;
   const searchRef = useRef<TextInput>(null);
   const listRef = useRef<ScrollView>(null);
+  const [spaceMenu, setSpaceMenu] = useState(false);
+  const [spaceError, setSpaceError] = useState("");
   const [searchHeight, setSearchHeight] = useState(0);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<{ agentId: string; x: number; y: number } | null>(null);
@@ -53,8 +55,8 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   const spaceAgents = useMemo(() => filterAgentsBySpace(agents, settings.spaceId), [agents, settings.spaceId]);
   const boundAgents = useMemo(() => spaceAgents.filter((agent) => !hiddenBots.includes(agent.id)), [spaceAgents, hiddenBots]);
   const hiddenAgents = useMemo(() => hiddenBots
-    .map((id) => agents.find((agent) => agent.id === id))
-    .filter((agent): agent is Agent => !!agent), [agents, hiddenBots]);
+    .map((id) => spaceAgents.find((agent) => agent.id === id))
+    .filter((agent): agent is Agent => !!agent), [spaceAgents, hiddenBots]);
   const allHidden = spaceAgents.length > 0 && boundAgents.length === 0;
   const duplicating = !!duplicatingId || !!duplicate;
   const unreadCount = boundAgents.filter((agent) => agent.unread).length;
@@ -142,6 +144,10 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
         <Pressable onPress={() => open("/settings")} className={circle} accessibilityRole="button" accessibilityLabel="Open settings">
           <Text className="text-[15px] font-semibold text-ink-secondary">{initials}</Text>
         </Pressable>
+        <Pressable className="mx-2 min-h-11 min-w-0 flex-1 justify-center" accessibilityRole="button" disabled={!spaces.length} accessibilityLabel="Switch Space" accessibilityState={{ expanded: spaceMenu }} onPress={() => setSpaceMenu(!spaceMenu)}>
+          <View className="flex-row items-center gap-1"><Text numberOfLines={1} className="max-w-full shrink text-xs text-ink-secondary">{settings.spaceName || "Zakura"}</Text>{spaces.length > 1 && <ChevronDown size={13} color={ICON} />}</View>
+          <Text accessibilityRole="header" className="text-xl font-semibold text-ink">Bots</Text>
+        </Pressable>
         <Text accessibilityLiveRegion="polite" style={SR_ONLY}>{connectionLabel}</Text>
         <View className="flex-row items-center gap-2">
           <Pressable onPress={() => open("/groups")} className={circle} accessibilityRole="button" accessibilityLabel="Manage groups">
@@ -158,6 +164,11 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
         </View>
       </View>
 
+      {spaceMenu ? <ScrollView className="mx-3 mb-2 max-h-48 shrink-0 rounded-xl bg-panel">{spaces.map(space => <Pressable key={space.id} accessibilityRole="button" accessibilityState={{ selected: space.id === settings.spaceId }} className="min-h-11 flex-row items-center justify-between px-4" onPress={async () => {
+        try { await switchSpace(space); setSpaceMenu(false); setSpaceError(""); setQuery(""); }
+        catch (cause) { setSpaceError(cause instanceof Error ? cause.message : String(cause)); }
+      }}><Text className="text-base text-ink">{space.name}</Text>{space.id === settings.spaceId && <Check size={16} color={ICON} />}</Pressable>)}</ScrollView> : null}
+      {!!spaceError && <Text accessibilityRole="alert" className="px-4 text-warning">{spaceError}</Text>}
       <ScrollView ref={listRef} className="sidebar-scroll min-h-0 flex-1" contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) }} keyboardShouldPersistTaps="handled"
         accessibilityLabel="Agent list" role={Platform.OS === "web" ? "region" : undefined}
         tabIndex={Platform.OS === "web" ? 0 : undefined}>
@@ -195,7 +206,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
 
         <View className="px-2">
           {visible.length === 0 ? (
-            <View className="items-center px-4 py-8" accessibilityLiveRegion="polite">
+            <View className="items-center px-5 py-8" accessibilityLiveRegion="polite">
               {!query.trim() && allHidden ? <EyeOff size={24} color="#b8b8b8" />
                 : unreadOnly && !query ? <CheckCheck size={24} color="#b8b8b8" /> : <Search size={24} color="#b8b8b8" />}
               <Text className="mt-3 w-full text-center text-[14px] font-semibold text-ink" numberOfLines={2}>

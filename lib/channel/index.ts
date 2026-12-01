@@ -26,6 +26,7 @@ export function createChannelClient(settings: AppSettings, getToken?: () => Prom
   return new LiveZakuraChannelClient({
     baseUrl: settings.zakuraBaseUrl,
     token: settings.authToken,
+    spaceId: settings.spaceId,
     getToken,
   });
 }

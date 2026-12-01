@@ -187,7 +187,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     disposeRef.current?.();
     terminalRef.current = false;
     dispatch({ type: "connection", state: "disconnected" });
-    const scope = channelScope(nextSettings);
+    const scope = JSON.stringify([channelScope(nextSettings), nextSettings.spaceId]);
     // A different server/token must never inherit another channel's roster or drafts.
     if (scope !== scopeRef.current) {
       const messages = nextSettings.useMockChannel ? demoTranscript() : {};
@@ -244,13 +244,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
     // Management access follows the signed-in account's own role: ask once per connection.
     if (!nextSettings.useMockChannel) {
-      const scope = channelScope(nextSettings);
       void (async () => {
         const token = await getToken();
         const account = await zakuraRequest<unknown>(nextSettings.zakuraBaseUrl, mePath(),
           { headers: { Authorization: `Bearer ${token}` } });
         const me = parseAccountInfo(account);
-        if (channelScope(settingsRef.current) === scope) {
+        if (clientRef.current === client) {
           setCanManage(me.canManage);
           const userId = (account as { user?: { id?: unknown } } | null)?.user?.id;
           const resolved = typeof userId === "string" && userId ? userId : null;
@@ -262,8 +261,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void (async () => {
         const token = await getToken();
         const rows = await listSpaces(nextSettings.zakuraBaseUrl, token);
-        if (channelScope(settingsRef.current) === scope) setSpaces(rows);
-      })().catch(() => setSpaces([]));
+        if (clientRef.current === client) setSpaces(rows);
+      })().catch(() => { if (clientRef.current === client) setSpaces([]); });
     }
   }, [dispatch]);
 
@@ -295,7 +294,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // not interrupt output, lose drafts, or replace the client's retry ids.
     bootClient(settingsRef.current);
     return () => { disposeRef.current?.(); disposeRef.current = null; };
-  }, [settingsReady, settingsScope, settings.onboardingComplete, bootClient, dispatch]);
+  }, [settingsReady, settingsScope, settings.spaceId, settings.onboardingComplete, bootClient, dispatch]);
 
   useEffect(() => {
     if (!settingsReady || settings.useMockChannel || !settings.onboardingComplete) return;
@@ -683,7 +682,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const switchSpace = useCallback(async (space: SpaceInfo) => {
     await saveSpaceId(channelScope(settingsRef.current), space.id);
     await updateSettings({ spaceId: space.id, spaceName: space.name });
-    await reconnect();
   }, [updateSettings, reconnect]);
 
   // 按账号恢复已选 Space；没有保存过则自动选中默认/第一个 space。
@@ -699,7 +697,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const space = spaces.find((row) => row.id === next);
       await saveSpaceId(scope, next);
       await updateSettings({ spaceId: next, spaceName: space?.name });
-      await reconnect();
     })().catch(() => undefined);
     return () => { cancelled = true; };
   }, [settingsReady, settingsScope, spaces, settings.useMockChannel, settings.onboardingComplete, updateSettings, reconnect]);

@@ -29,7 +29,7 @@ type HistoryStart = { agentId: string; id: string };
 type HistoryAnchor = { agentId: string; height: number; y: number; element?: HTMLElement; offset?: number };
 
 export function ChatPane({ agentListButtonRef, onOpenInfo }: { agentListButtonRef?: Ref<View>; onOpenInfo?: () => void }) {
-  const { agents, selectedId, messagesByAgent, typing, setSidebarOpen, retryMessage, removeMessage, connection, loadHistory, canLoadHistory, unreadWindowByAgent } = useStore();
+  const { agents, settings, selectedId, messagesByAgent, typing, setSidebarOpen, retryMessage, removeMessage, connection, loadHistory, canLoadHistory, unreadWindowByAgent } = useStore();
   const agent = agents.find((item) => item.id === selectedId);
   const allMessages = messagesByAgent[selectedId] ?? EMPTY_MESSAGES;
   // Tool events never become transcript rows, dates, quotes or history pages.
@@ -214,13 +214,14 @@ export function ChatPane({ agentListButtonRef, onOpenInfo }: { agentListButtonRe
     const keydown = (event: KeyboardEvent) => {
       if (!node || node.scrollHeight <= node.clientHeight || event.defaultPrevented || event.altKey || event.metaKey) return;
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (event.key === "End" && event.target === node) { event.preventDefault(); pinToLatest(); return; }
       // Native keyboard scrolling starts after keydown. Waiting for onScroll
       // lets a pending composer-resize follow move Home's target off the top.
       if (["Home", "PageUp", "ArrowUp"].includes(event.key) || (event.key === " " && event.shiftKey && event.target === node)) pauseFollowing();
     };
     node?.addEventListener("keydown", keydown);
     return () => node?.removeEventListener("keydown", keydown);
-  }, [selectedId, pauseFollowing]);
+  }, [selectedId, pauseFollowing, pinToLatest]);
 
   const followIfNearEnd = useCallback(() => {
     if (readingSelection.current) return;
@@ -375,14 +376,14 @@ export function ChatPane({ agentListButtonRef, onOpenInfo }: { agentListButtonRe
 
   return (
     <KeyboardAvoidingView className="min-w-0 flex-1 bg-app" behavior={Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined} keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}>
-      <View className="flex-row items-center gap-2 px-3 pb-2" style={{ paddingTop: Math.max(insets.top, 12) }}>
+      <View className="flex-row items-center gap-2 border-b border-hairline px-3 pb-2" style={{ paddingTop: Math.max(insets.top, 12) }}>
         {compact ? <Pressable ref={agentListButtonRef} onPress={() => setSidebarOpen(true)} className={CIRCLE}
           accessibilityRole="button" accessibilityLabel="Open agent list"><ChevronLeft size={24} color={ICON} /></Pressable> : null}
         <View className={cn("min-w-0 flex-1 flex-row", compact ? "justify-center" : "justify-start")}>
           {agent ? <Pressable onPress={() => router.push("/bots")} accessibilityRole="button" accessibilityLabel="Bot details"
-            className="min-h-11 max-w-full flex-row items-center gap-2.5 rounded-full bg-raised py-1 pl-1 pr-4 active:bg-raised-hover">
+            className="min-h-11 max-w-full flex-row items-center gap-2.5 rounded-lg px-1 active:bg-raised-hover">
             <BlobAvatar name={agent.name} size={36} {...avatarFields(agent)} />
-            <Text className="min-w-0 shrink text-[17px] font-medium text-ink" numberOfLines={1}>{agent.name}</Text>
+            <View className="min-w-0 shrink"><Text className="text-xs text-ink-secondary" numberOfLines={1}>{settings.spaceName || "Bots"}</Text><Text className="text-base font-semibold text-ink" numberOfLines={1}>{agent.name}</Text></View>
           </Pressable> : <View className="min-h-11 flex-row items-center gap-2.5 px-2">
             <MessageCircle size={24} color="#459ffe" />
             <Text className="text-[17px] font-medium text-ink" accessibilityRole="header">Zakura Bot</Text>

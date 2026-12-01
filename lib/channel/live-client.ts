@@ -24,6 +24,7 @@ export interface ChannelNetworkStatus {
 }
 
 export interface LiveClientOptions {
+  spaceId?: string;
   baseUrl: string;
   token: string;
   getToken?: () => Promise<string>;
@@ -202,7 +203,7 @@ export class LiveZakuraChannelClient implements ZakuraChannelClient {
       if (!current()) return;
       const hello = (token: string) => {
         if (!current()) return;
-        if (!this.sendFrame({ type: "hello", protocol: PROTOCOL_VERSION, token: token.trim(), client: CLIENT_INFO })) this.failSocket("Could not send the channel handshake.");
+        if (!this.sendFrame({ type: "hello", protocol: PROTOCOL_VERSION, token: token.trim(), spaceId: this.opts.spaceId, client: CLIENT_INFO })) this.failSocket("Could not send the channel handshake.");
       };
       if (this.opts.getToken) void this.opts.getToken().then(hello).catch((error: unknown) => {
         if (current()) this.fail(error instanceof Error ? error.message : "Sign in to Zakura again.", false);
@@ -417,7 +418,9 @@ export class LiveZakuraChannelClient implements ZakuraChannelClient {
     }
   }
 
-  private updateRoster(agents: Agent[]) {
+  private updateRoster(reported: Agent[]) {
+    const agents = this.opts.spaceId && reported.some(agent => agent.spaceId)
+      ? reported.filter(agent => agent.spaceId === this.opts.spaceId) : reported;
     const socket = this.socket;
     this.roster = new Map(agents.map((agent) => [agent.id, agent.status]));
     for (const agentId of this.liveTyping) {
