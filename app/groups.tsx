@@ -13,9 +13,11 @@ const SMALL = "h-11 w-11 items-center justify-center rounded-full active:bg-rais
 const ICON = "#d4d4d4";
 
 export default function GroupsScreen() {
-  const { agents, groups, groupsReady, updateGroups } = useStore();
+  const { agents, groups, groupsReady, updateGroups, canManage, settings, request, reconnect } = useStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [chatName, setChatName] = useState("");
+  const [members, setMembers] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renamed, setRenamed] = useState("");
@@ -33,6 +35,17 @@ export default function GroupsScreen() {
     <View className="mb-4 flex-row items-center">
       <Pressable accessibilityRole="button" accessibilityLabel="Close groups" className={CIRCLE} onPress={() => router.dismissTo("/")}><X size={20} color={ICON} /></Pressable>
     </View>
+    {canManage && settings.spaceId && agents.length >= 2 && <View className="mb-5 rounded-xl bg-panel p-4">
+      <Text accessibilityRole="header" className="mb-2 text-lg font-semibold text-ink">New group chat</Text>
+      <TextInput value={chatName} onChangeText={setChatName} maxLength={100} placeholder="Group chat name" accessibilityLabel="Group chat name" className="min-h-11 border-b border-hairline text-base text-ink" />
+      {agents.map(agent => <Pressable key={agent.id} accessibilityRole="checkbox" accessibilityState={{ checked: members.includes(agent.id) }} disabled={!members.includes(agent.id) && members.length >= 8} onPress={() => setMembers(members.includes(agent.id) ? members.filter(id => id !== agent.id) : [...members, agent.id])} className="min-h-11 flex-row items-center justify-between"><Text className="text-base text-ink">{agent.name}</Text>{members.includes(agent.id) && <Check size={18} color={ICON}/>}</Pressable>)}
+      <Pressable accessibilityRole="button" disabled={saving || members.length < 2 || !chatName.trim()} className={cn("min-h-11 items-center justify-center rounded-lg bg-ink", (saving || members.length < 2 || !chatName.trim()) && "opacity-40")} onPress={async () => {
+        setSaving(true); setError(null);
+        try { await request("/api/zakurabot/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: chatName, members, spaceId: settings.spaceId }) }); await reconnect(); router.dismissTo("/"); }
+        catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
+        finally { setSaving(false); }
+      }}><Text className="font-semibold text-app">Create group chat</Text></Pressable>
+    </View>}
     <Text accessibilityRole="header" className="mb-2 px-4 text-[13px] text-ink-secondary">Groups</Text>
     <View className="mb-4 overflow-hidden rounded-3xl bg-panel">
       <View className="mx-4 min-h-14 flex-row items-center gap-3 py-2">

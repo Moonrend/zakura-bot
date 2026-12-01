@@ -418,7 +418,9 @@ export class LiveZakuraChannelClient implements ZakuraChannelClient {
     }
   }
 
-  private updateRoster(agents: Agent[]) {
+  private updateRoster(reported: Agent[]) {
+    const agents = this.opts.spaceId && reported.some(agent => agent.spaceId)
+      ? reported.filter(agent => agent.spaceId === this.opts.spaceId) : reported;
     const socket = this.socket;
     this.roster = new Map(agents.map((agent) => [agent.id, agent.status]));
     for (const agentId of this.liveTyping) {
