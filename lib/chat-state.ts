@@ -19,6 +19,7 @@ export interface ChatState {
   /** Reactions per agent → message → reacting user → emoji (one per user per message). */
   reactionsByAgent: Record<string, Record<string, Record<string, string>>>;
   /** Explicit live turn signals; pending delivery and roster snapshots are separate. */
+  executing: Record<string, boolean>;
   typing: Record<string, boolean>;
   interrupting: Record<string, boolean>;
   readThroughByAgent: Record<string, number>;
@@ -39,7 +40,7 @@ export interface UnreadWindow {
 }
 
 export function emptyChatState(): ChatState {
-  return { agents: [], selectedId: "", messagesByAgent: {}, draftsByAgent: {}, reactionsByAgent: {}, typing: {}, interrupting: {}, readThroughByAgent: {},
+  return { agents: [], selectedId: "", messagesByAgent: {}, draftsByAgent: {}, reactionsByAgent: {}, executing: {}, typing: {}, interrupting: {}, readThroughByAgent: {},
     unreadWindowByAgent: {}, connection: "disconnected", errors: [], viewingThread: false };
 }
 
@@ -195,7 +196,7 @@ function settle(messages: ChatMessage[], deliveryLost = false): ChatMessage[] {
 
 function endTurn(state: ChatState, agentId: string): ChatState {
   return { ...state,
-    typing: { ...state.typing, [agentId]: false },
+    executing: { ...state.executing, [agentId]: false }, typing: { ...state.typing, [agentId]: false },
     interrupting: { ...state.interrupting, [agentId]: false },
     agents: state.agents.map((agent) => agent.id === agentId && agent.status === "busy" ? { ...agent, status: "idle" } : agent),
     messagesByAgent: { ...state.messagesByAgent, [agentId]: settle(state.messagesByAgent[agentId] ?? []) },
@@ -228,7 +229,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         // confirm a failed send or recover an agent's failed run.
         errors: state.connection === "connected" ? state.errors : state.errors.filter((error) => error.agentId !== undefined) };
       const messagesByAgent = Object.fromEntries(Object.entries(state.messagesByAgent).map(([id, messages]) => [id, settle(messages, true)]));
-      return { ...state, connection: action.state, connectionDetail: action.detail, typing: {}, interrupting: {}, messagesByAgent,
+      return { ...state, connection: action.state, connectionDetail: action.detail, executing: {}, typing: {}, interrupting: {}, messagesByAgent,
         agents: state.agents.map((agent) => ({ ...agent, status: agent.status === "busy" ? "idle" : agent.status,
           preview: previewFromMessages(messagesByAgent[agent.id] ?? []) ?? agent.preview })) };
     }
@@ -342,7 +343,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       const agent = state.agents.find((agent) => agent.id === action.agentId);
       if (!agent || (action.active && agent.status === "offline")) return state;
       if (!action.active) return endTurn(state, action.agentId);
-      return { ...state, typing: { ...state.typing, [action.agentId]: true },
+      return { ...state, executing: { ...state.executing, [action.agentId]: !!action.executing }, typing: { ...state.typing, [action.agentId]: true },
         agents: state.agents.map((agent) => agent.id === action.agentId ? { ...agent, status: "busy" } : agent) };
     }
     case "interrupt_pending":

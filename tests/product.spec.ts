@@ -58,7 +58,8 @@ test("bot manager shows binding details and starts, stops and resets a server se
   await page.getByRole("button", { name: "New session", exact: true }).click();
   await expect(page.getByText("New session ready. The bot starts with a fresh context.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open bot conversation", exact: true }).click();
-  await expect(page.getByText("New session started. Your bot now has a fresh context.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", {name: "Message Research"})).toBeVisible();
+  await expect(page.getByTestId("chat-transcript").getByText("New session started. Your bot now has a fresh context.")).toHaveCount(0);
   expect(actions).toEqual(["status", "start", "stop", "new"]);
 });
 
