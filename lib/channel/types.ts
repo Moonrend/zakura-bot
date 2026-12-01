@@ -19,7 +19,7 @@ export type ChannelEvent =
   | { type: "message_delta"; agentId: string; messageId: string; delta: string }
   | { type: "message_done"; agentId: string; messageId: string; interrupted?: boolean }
   | { type: "tool_activity"; agentId: string; message: ChatMessage }
-  | { type: "typing"; agentId: string; active: boolean }
+  | { type: "typing"; agentId: string; active: boolean; executing?: boolean }
   /** Live reaction broadcast; the wire frame has no agent id, so the store scopes it by message. */
   | { type: "reaction"; messageId: string; emoji: string; userId: string; op: "add" | "remove" }
   /** Local request state; cleared by turn completion, roster recovery or refusal. */

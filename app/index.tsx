@@ -3,7 +3,8 @@ import { ActivityIndicator, Modal, Platform, View, useWindowDimensions, Pressabl
 import { useFocusEffect } from "expo-router";
 import { AgentSidebar } from "@/components/AgentSidebar";
 import { AgentInfoPane } from "@/components/AgentInfoPane";
-import { ChatPane } from "@/components/ChatPane";
+import { BotThread } from "@/components/BotThread";
+import { BackHandler } from "react-native";
 import { CommandPalette } from "@/components/CommandPalette";
 import { SignIn } from "@/components/SignIn";
 import { useStore } from "@/lib/store";
@@ -59,7 +60,7 @@ export default function HomeScreen() {
   useEffect(() => {
     // The desktop sidebar replaces the drawer; do not reopen an old drawer
     // when rotating or resizing back to a compact layout.
-    if (!compact) setSidebarOpen(false);
+    setSidebarOpen(compact);
   }, [compact, setSidebarOpen]);
 
   useEffect(() => {
@@ -86,6 +87,12 @@ export default function HomeScreen() {
     return () => setThreadVisible(false);
   }, [compact, sidebarOpen, setThreadVisible]));
 
+  useEffect(() => {
+    if (Platform.OS !== "android" || !compact || sidebarOpen) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => { setSidebarOpen(true); return true; });
+    return () => subscription.remove();
+  }, [compact, sidebarOpen, setSidebarOpen]);
+
   if (!settingsReady) {
     return <View className="flex-1 items-center justify-center bg-app" accessibilityLabel="Loading Zakura Bot">
       <ActivityIndicator color="#a8a8a8" />
@@ -102,7 +109,7 @@ export default function HomeScreen() {
       ) : null}
       <View className="min-w-0 flex-1" accessibilityElementsHidden={compact && sidebarOpen}
         importantForAccessibility={compact && sidebarOpen ? "no-hide-descendants" : "auto"}>
-        <ChatPane agentListButtonRef={setAgentListButtonRef} onOpenInfo={() => setInfoOpen(true)} />
+        <BotThread key={selectedId} id={selectedId} />
       </View>
       {!compact && infoOpen && infoAgent ? <>
         <Pressable className="absolute inset-0 bg-black/40" onPress={() => setInfoOpen(false)}
