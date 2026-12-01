@@ -16,6 +16,12 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   reply("bot:run:call", "Delivered");
   await expect(transcript.getByText("Delivered", { exact: true })).toBeVisible();
   await expect(transcript.getByText("Internal final", { exact: true })).toHaveCount(0);
+  const received = page.getByTestId("message-bot:run:call");
+  await expect(received.getByTestId("sender-avatar-bot:run:call")).toBeVisible();
+  await expect(page.getByTestId("bubble-bot:run:call").getByTestId("sender-avatar-bot:run:call")).toHaveCount(0);
+  emit({type:"message",message:{id:"mine",agentId:"one",role:"user",kind:"text",text:"My message",createdAt:Date.now()}});
+  await expect(transcript.getByText("My message", {exact:true})).toBeVisible();
+  await expect(page.getByTestId("message-mine").locator('[data-testid^="sender-avatar-"]')).toHaveCount(0);
   emit({ type: "typing", agentId: "one", active: true });
   await expect(page.getByText("正在思考…")).toBeVisible();
   emit({ type: "typing", agentId: "one", active: true, executing: true });
