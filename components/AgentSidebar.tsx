@@ -141,10 +141,10 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   const sectionId = menuAgent ? groups.assignments[pinnedKey] : undefined;
 
   return (
-    <View className="h-full w-full bg-app" style={{ paddingTop: Math.max(insets.top, 12) }}
+    <View className="h-full w-full bg-app" style={{ paddingTop: insets.top }}
       role={Platform.OS === "web" ? "navigation" : undefined} accessibilityLabel="Agent conversations">
-      <View className="flex-row items-center justify-between px-3 pb-3 pt-1">
-        <Text accessibilityRole="header" className="min-w-0 flex-1 px-2 text-[30px] font-bold tracking-tight text-ink">Bots</Text>
+      <View className="min-h-[50px] flex-row items-center justify-between border-b border-hairline pl-4 pr-3">
+        <Text accessibilityRole="header" className="min-w-0 flex-1 text-[14px] font-semibold text-ink">Bots</Text>
         <Text accessibilityLiveRegion="polite" style={SR_ONLY}>{connectionLabel}</Text>
         <View className="flex-row items-center">
           <Pressable onPress={() => open("/groups")} className={circle} accessibilityRole="button" accessibilityLabel="Manage groups">
@@ -166,7 +166,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
         tabIndex={Platform.OS === "web" ? 0 : undefined}>
         {/* Use visible window dimensions: a height media query still sees the
             taller layout viewport while a mobile keyboard covers the page. */}
-        <View className={cn("sidebar-search bg-app px-4 pb-1", pinSearch && "sidebar-search-pinned")}
+        <View className={cn("sidebar-search bg-app px-3 pb-1 pt-2", pinSearch && "sidebar-search-pinned")}
           onLayout={(event) => setSearchHeight(event.nativeEvent.layout.height)}>
           <Field ref={searchRef} containerClassName="rounded-xl bg-panel" value={query} onChangeText={setQuery}
             placeholder="Search" placeholderTextColor={colors["ink-secondary"]} accessibilityLabel="Search agents"
@@ -188,7 +188,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
           </View>
         </View>
 
-        <View className="px-2">
+        <View className="px-3 pt-1">
           {visible.length === 0 ? (
             <View className="items-center px-5 py-8" accessibilityLiveRegion="polite">
               {!query.trim() && allHidden ? <EyeOff size={24} color="#b8b8b8" />
@@ -230,10 +230,10 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
                 accessibilityRole="button"
                 {...(Platform.OS === "web" ? { "aria-pressed": selected } : { accessibilityState: { selected } })}
                 accessibilityLabel={`${agent.name}${agent.unread ? ", unread" : ""}. ${STATUS_LABEL[status]}. ${subtitle}`}
-                className={cn("mb-0.5 flex-row items-center gap-3 rounded-xl px-3 py-3", selected && !compact ? "bg-panel" : "active:bg-panel")}>
+                className={cn("min-h-[58px] flex-row items-center gap-[9px] rounded-lg p-2", selected && !compact ? "bg-panel" : "active:bg-panel")}>
                 <View>
-                  <BlobAvatar name={agent.name} size={48} {...avatarFields(agent)} />
-                  {status !== "offline" ? <View className={cn("absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-app", STATUS_DOT[status])} /> : null}
+                  <BlobAvatar name={agent.name} size={34} {...avatarFields(agent)} />
+                  {status !== "offline" ? <View className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-app", STATUS_DOT[status])} /> : null}
                 </View>
                 <View className="min-w-0 flex-1">
                   <View className="flex-row items-baseline justify-between gap-2">
@@ -241,13 +241,13 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
                       accessibilityLabel="Rename agent" returnKeyType="done"
                       onSubmitEditing={() => commitRename(agent)} onBlur={() => commitRename(agent)}
                       onKeyPress={(event) => { if (event.nativeEvent.key === "Escape") { setRenamingId(null); setRenameDraft(agent.name); } }}
-                      className={cn("min-w-0 flex-1 py-0 text-[16px] text-ink", agent.unread ? "font-bold" : "font-medium")} />
+                      className={cn("min-w-0 flex-1 py-0 text-[13px] text-ink", agent.unread ? "font-bold" : "font-medium")} />
                     : <AgentNameText name={agent.name} bold={agent.unread} canRename={canManage}
                       onRename={() => { setRenameDraft(agent.name); setRenamingId(agent.id); }} />}
-                    {last ? <Text className="text-[12px] text-ink-secondary">{formatTime(last.createdAt)}</Text> : null}
+                    {last ? <Text className="text-[11px] text-ink-secondary">{formatTime(last.createdAt)}</Text> : null}
                   </View>
                   {subtitle ? <View className="mt-1 flex-row items-center justify-between gap-2">
-                    <Text className={cn("min-w-0 flex-1 text-[14px]", draft ? "text-warning" : agent.unread ? "text-ink" : "text-ink-secondary")} numberOfLines={1}>{subtitle}</Text>
+                    <Text className={cn("min-w-0 flex-1 text-[11px]", draft ? "text-warning" : agent.unread ? "text-ink" : "text-ink-secondary")} numberOfLines={1}>{subtitle}</Text>
                     {agent.unread ? <View className="h-2 w-2 shrink-0 rounded-full bg-accent" /> : null}
                   </View> : null}
                 </View>
@@ -416,7 +416,7 @@ function AgentNameText({ name, bold, canRename, onRename }: { name: string; bold
     element.addEventListener("dblclick", listener);
     remove.current = () => element.removeEventListener("dblclick", listener);
   }, [canRename]);
-  return <Text ref={attach} className={cn("min-w-0 flex-1 text-[16px] text-ink", bold ? "font-bold" : "font-medium")} numberOfLines={1}>{name}</Text>;
+  return <Text ref={attach} className={cn("min-w-0 flex-1 text-[13px] text-ink", bold ? "font-bold" : "font-medium")} numberOfLines={1}>{name}</Text>;
 }
 
 function AgentRow({ onFocusLost, ...props }: ComponentProps<typeof Pressable> & { onFocusLost: () => void }) {
