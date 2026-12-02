@@ -35,4 +35,17 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   emit({ type: "typing", agentId: "one", active: false });
   await expect(transcript.getByLabel("正在执行…")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Copy message|Retry message|Stop generating/ })).toHaveCount(0);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.getByRole("button", { name: /^Scout[.,]/ }).click();
+  const short = "收到，我来处理。";
+  const link = "https://example.test/" + "attachment".repeat(10);
+  reply("bot:run:short", short);
+  reply("bot:run:link", `资料链接\n${link}`);
+  const shortText = page.getByTestId("bubble-bot:run:short").getByTestId("bot-message-text");
+  await expect(shortText).toBeVisible();
+  expect(await shortText.evaluate(el => el.getBoundingClientRect().height)).toBeLessThan(30);
+  const longText = page.getByTestId("bubble-bot:run:link").getByTestId("bot-message-text");
+  expect(await longText.textContent()).toBe(`资料链接\n${link}`);
+  expect(await longText.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({path: "test-results/bot-conversation-390.png"});
 });
