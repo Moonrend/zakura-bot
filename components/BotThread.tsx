@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, ScrollView, Alert, ActionSheetIOS, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View, useColorScheme, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -12,6 +12,7 @@ import { avatarFields } from "@/lib/avatar";
 import { projectReactionPills } from "@/lib/reactions";
 import { BlobAvatar } from "./BlobAvatar";
 import { ReactionPicker, ReactionPills } from "./MessageBubble";
+import { BubbleEntrance } from "./BubbleEntrance";
 import { TypingBubble } from "./TypingBubble";
 import { copyText } from "@/lib/clipboard";
 import { BotReviews } from "./BotReviews";
@@ -66,6 +67,20 @@ export function BotThread({ id }: { id: string }) {
   const selected = actionId ? rows.find(message => (message.serverId ?? message.id) === actionId) : undefined;
   const excerpt = selected?.text || selected?.attachments?.map(file => file.name).join(", ") || "";
   const busy = store.typing[id];
+  const working = Boolean(busy || history.some(m => m.pending));
+  const mountedAt = useRef(Date.now());
+  const previous = useRef<{ newest?: string; waiting: boolean; answered: boolean } | null>(null);
+  const transition = useMemo(() => {
+    const prior = previous.current;
+    const newest = rows[0]?.id;
+    const anchor = rows.findIndex(row => row.id === prior?.newest);
+    const arrivals = prior ? (anchor >= 0 ? rows.slice(0, anchor) : rows.filter(row => row.createdAt >= mountedAt.current)) : [];
+    const firstReply = arrivals.slice().reverse().find(row => row.role === "assistant");
+    const answered = working && Boolean(firstReply || prior?.answered);
+    const waiting = working && !answered;
+    return { newest, answered, waiting, arrivals: new Set(arrivals.map(row => row.id)), handoff: prior?.waiting ? firstReply?.id : undefined, until: Date.now() + 500 };
+  }, [rows, working]);
+  useLayoutEffect(() => { previous.current = transition; }, [transition]);
   const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const sending = useRef(false);
   const loading = useRef(false);
@@ -116,7 +131,7 @@ export function BotThread({ id }: { id: string }) {
         <ChevronRight size={13} color={controlInk} />
       </Pressable>}
     </View>}
-    <FlatList ListHeaderComponent={busy || history.some(m => m.pending) ? <TypingBubble label={executing ? "正在执行…" : "正在思考…"}/> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: compact ? 16 : 28, paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
+    <FlatList ListHeaderComponent={transition.waiting ? <BubbleEntrance fromHeight={0} reduced={reduced}><TypingBubble label={executing ? "正在执行…" : "正在思考…"}/></BubbleEntrance> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: compact ? 16 : 28, paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
       const mine = item.role === "user";
       const sender = store.agents.find(person => person.id === (item.senderAgentId ?? id));
       const before = rows[index + 1];
@@ -127,7 +142,7 @@ export function BotThread({ id }: { id: string }) {
       const reactions = store.reactionsByAgent[id]?.[key];
       const pills = projectReactionPills(reactions, store.currentUserId);
       const react = (emoji: string) => { store.toggleReaction(id, key, emoji); setActionId(null); };
-      return <View>{startsPeriod && <Text className="mb-1 mt-4 text-center text-xs font-medium text-ink-secondary">{new Date(item.createdAt).toLocaleString(undefined, {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</Text>}<View testID={`message-${item.id}`} className={`flex-row items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
+      return <BubbleEntrance mine={mine} reduced={reduced} fromHeight={transition.arrivals.has(item.id) && Date.now() < transition.until ? (transition.handoff === item.id ? 40 : 0) : undefined}>{startsPeriod && <Text className="mb-1 mt-4 text-center text-xs font-medium text-ink-secondary">{new Date(item.createdAt).toLocaleString(undefined, {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</Text>}<View testID={`message-${item.id}`} className={`flex-row items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
         {!mine && (agent?.description === "Bot group" || (item.senderAgentId && item.senderAgentId !== id)) && <View testID={`sender-avatar-${item.id}`}><BlobAvatar size={24} name={sender?.name ?? "Bot"} {...(sender ? avatarFields(sender) : {color:"#555555"})} /></View>}
         <View style={{ maxWidth: threadWidth ? (compact ? (threadWidth - 32) * 0.88 : Math.max(1, Math.min(640, (threadWidth - 32) * 0.88, threadWidth - 114))) : "80%" }} className="min-w-0 shrink">
           {!mine && !grouped && agent?.description === "Bot group" && sender && <Text numberOfLines={1} className="mb-1 ml-3 text-xs font-medium text-ink-secondary">{sender.name}</Text>}
@@ -139,7 +154,7 @@ export function BotThread({ id }: { id: string }) {
           {!!pills.length && <ReactionPills testID={`reaction-pills-${item.id}`} pills={pills} onToggle={react} />}
 
         </View>
-      </View></View>;
+      </View></BubbleEntrance>;
     }} />
     {selected && actionId && <Modal transparent visible animationType={reduced ? "none" : "fade"} onRequestClose={() => setActionId(null)}>
       <View accessibilityViewIsModal className="flex-1 bg-black/40">
