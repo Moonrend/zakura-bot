@@ -3,7 +3,7 @@ import { Animated, Modal, ScrollView, Alert, ActionSheetIOS, FlatList, KeyboardA
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { useRouter } from "expo-router";
-import { ArrowUp, Plus, ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ArrowUp, Monitor, X, Plus, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useStore } from "@/lib/store";
 import { pickFiles } from "@/lib/file-picker";
 import { MAX_MESSAGE_LENGTH } from "@/lib/channel";
@@ -14,6 +14,8 @@ import { BlobAvatar } from "./BlobAvatar";
 import { ReactionPicker, ReactionPills } from "./MessageBubble";
 import { TypingBubble } from "./TypingBubble";
 import { copyText } from "@/lib/clipboard";
+import { AttachmentTray } from "./AttachmentTray";
+import { InteractionCard } from "./InteractionCard";
 import { AttachmentCard } from "./AttachmentCard";
 
 function BubblePress({ children, openActions, ...props }: React.ComponentProps<typeof Pressable> & {openActions:(y:number)=>void}) {
@@ -56,6 +58,9 @@ export function BotThread({ id }: { id: string }) {
   const agent = store.agents.find(row => row.id === id);
   const history = store.messagesByAgent[id] || [];
   const rows = useMemo(() => history.filter(m => m.kind === "text" && (m.role === "user" || (m.role === "assistant" && !m.streaming && !m.interrupted)) && (m.text || m.attachments?.length)).reverse(), [history]);
+  const approvals = history.filter(message => message.interaction?.type === "approval");
+  const [approvalId,setApprovalId] = useState<string | null>(null);
+  const approval = approvals.find(message => message.id === approvalId);
   const [actionId, setActionId] = useState<string | null>(null);
   const selected = actionId ? rows.find(message => (message.serverId ?? message.id) === actionId) : undefined;
   const excerpt = selected?.text || selected?.attachments?.map(file => file.name).join(", ") || "";
@@ -96,16 +101,21 @@ export function BotThread({ id }: { id: string }) {
     try { cursor.current = (await store.loadHistory(id, cursor.current)).nextBefore; } catch { /* Retry on the next scroll. */ }
     finally { loading.current = false; }
   }
-  return <KeyboardAvoidingView className="flex-1 bg-app" onLayout={event => setThreadWidth(event.nativeEvent.layout.width)} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top, paddingBottom: Math.max(8, insets.bottom) }} onTouchStart={e => {edge.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };}} onTouchEnd={e => {if(edge.current.x < 32 && e.nativeEvent.pageX - edge.current.x > 70 && Math.abs(e.nativeEvent.pageY - edge.current.y) < 40)store.setSidebarOpen(true);}}>
-    <View className="min-h-[51px] flex-row items-center gap-2 border-b border-hairline px-4">
+  const attachmentButton = <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised active:bg-raised" onPress={chooseAttachment}><Plus size={20} color={controlInk}/></Pressable>;
+  return <KeyboardAvoidingView className="flex-1 bg-app" onLayout={event => setThreadWidth(event.nativeEvent.layout.width)} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ backgroundColor: compact && scheme === "dark" ? "#141414" : colors.app, paddingTop: insets.top, paddingBottom: Math.max(8, insets.bottom) }} onTouchStart={e => {edge.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };}} onTouchEnd={e => {if(edge.current.x < 32 && e.nativeEvent.pageX - edge.current.x > 70 && Math.abs(e.nativeEvent.pageY - edge.current.y) < 40)store.setSidebarOpen(true);}}>
+    {compact ? <View pointerEvents="box-none" style={{top:insets.top+8}} className="absolute inset-x-0 z-10 flex-row items-center gap-2 px-[18px]">
+      <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} className="h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised"><ChevronLeft size={23} color={controlInk}/></Pressable>
+      {agent && <Pressable accessibilityRole="button" accessibilityLabel={`Contact details for ${agent.name}`} onPress={() => router.push({pathname:"/agent-info",params:{agentId:id}})} className="min-h-11 min-w-0 shrink flex-row items-center gap-2 rounded-full border border-hairline bg-raised px-3"><BlobAvatar size={25} face name={agent.name} {...avatarFields(agent)} /><Text numberOfLines={1} className="shrink text-[16px] text-ink">{agent.name}</Text></Pressable>}
+      {agent?.capabilities?.desktop && <Pressable accessibilityRole="button" accessibilityLabel="Open Bot computer" onPress={() => router.push({pathname:"/desktop",params:{agentId:id}})} className="ml-auto h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised"><Monitor size={20} color={controlInk}/></Pressable>}
+    </View> : <View className="min-h-[51px] flex-row items-center gap-2 border-b border-hairline px-4">
       {compact && <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} className="h-11 w-11 items-center justify-center rounded-lg active:bg-panel"><ChevronLeft color={controlInk} size={20}/></Pressable>}
       {agent && <Pressable accessibilityRole="button" accessibilityLabel={`Contact details for ${agent.name}`} onPress={() => router.push({ pathname: "/agent-info", params: { agentId: id } })} className="min-h-11 min-w-0 shrink flex-row items-center gap-[9px] rounded-lg px-[7px] active:bg-panel">
         <BlobAvatar size={28} name={agent.name} {...avatarFields(agent)} />
         <Text numberOfLines={1} className="shrink text-[14px] font-semibold text-ink">{agent.name}</Text>
         <ChevronRight size={13} color={controlInk} />
       </Pressable>}
-    </View>
-    <FlatList ListHeaderComponent={busy || history.some(m => m.pending) ? <TypingBubble label={executing ? "正在执行…" : "正在思考…"}/> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingVertical: compact ? 16 : 28 }} renderItem={({ item, index }) => {
+    </View>}
+    <FlatList ListHeaderComponent={busy || history.some(m => m.pending) ? <TypingBubble label={executing ? "正在执行…" : "正在思考…"}/> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: compact ? 16 : 28, paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
       const mine = item.role === "user";
       const sender = store.agents.find(person => person.id === (item.senderAgentId ?? id));
       const before = rows[index + 1];
@@ -117,10 +127,10 @@ export function BotThread({ id }: { id: string }) {
       const react = (emoji: string) => { store.toggleReaction(id, key, emoji); setActionId(null); };
       return <View>{startsPeriod && <Text className="mb-1 mt-4 text-center text-xs font-medium text-ink-secondary">{new Date(item.createdAt).toLocaleString(undefined, {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</Text>}<View testID={`message-${item.id}`} className={`flex-row items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
         {!mine && (agent?.description === "Bot group" || (item.senderAgentId && item.senderAgentId !== id)) && <View testID={`sender-avatar-${item.id}`}><BlobAvatar size={24} name={sender?.name ?? "Bot"} {...(sender ? avatarFields(sender) : {color:"#555555"})} /></View>}
-        <View style={{ maxWidth: threadWidth ? Math.max(1, Math.min(640, (threadWidth - 32) * 0.88, threadWidth - 114)) : "80%" }} className="min-w-0 shrink">
+        <View style={{ maxWidth: threadWidth ? (compact ? (threadWidth - 32) * 0.88 : Math.max(1, Math.min(640, (threadWidth - 32) * 0.88, threadWidth - 114))) : "80%" }} className="min-w-0 shrink">
           {!mine && !grouped && agent?.description === "Bot group" && sender && <Text numberOfLines={1} className="mb-1 ml-3 text-xs font-medium text-ink-secondary">{sender.name}</Text>}
-          <BubblePress testID={`bubble-${item.id}`} delayLongPress={350} openActions={y => { if (!item.pending && !item.queued && !item.failed) {setAnchorY(y);setActionId(key);} }} className={`relative rounded-[18px] px-3 py-2 ${mine ? "bg-[#0874d3]" : "bg-bubble-user"}`}>
-            {!!item.text && <Text selectable={false} testID="bot-message-text" textBreakStrategy="simple" lineBreakStrategyIOS="standard" className={`text-[13px] leading-[20px] ${mine ? "text-white" : "text-ink"}`}>{item.text}</Text>}
+          <BubblePress testID={`bubble-${item.id}`} delayLongPress={350} openActions={y => { if (!item.pending && !item.queued && !item.failed) {setAnchorY(y);setActionId(key);} }} className={`relative rounded-[18px] px-3 py-2 ${mine ? (compact ? "bg-[#595959]" : "bg-[#0874d3]") : "bg-bubble-user"}`} style={compact && !mine && scheme === "dark" ? {backgroundColor:"#212121"} : undefined}>
+            {!!item.text && <Text selectable={false} testID="bot-message-text" textBreakStrategy="simple" lineBreakStrategyIOS="standard" className={`${compact ? "text-[17px] leading-[23px]" : "text-[13px] leading-[20px]"} ${mine ? "text-white" : "text-ink"}`}>{item.text}</Text>}
             {item.attachments?.map((file,i) => <AttachmentCard key={file.id || i} file={file} agentId={id} />)}
             {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
           </BubblePress>
@@ -141,15 +151,25 @@ export function BotThread({ id }: { id: string }) {
       </View>
     </Modal>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
-    {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
-    <View style={{width: "100%", maxWidth: 722, alignSelf: "center", paddingHorizontal: 16}}>
-    <View className="rounded-[16px] border border-hairline bg-panel p-[9px]">
-      <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor={colors["ink-secondary"]} className="max-h-32 min-h-[48px] px-1 py-1 text-[14px] text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
-      <View className="flex-row items-center justify-between">
-      <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center rounded-full active:bg-raised" onPress={chooseAttachment}><Plus size={20} color={controlInk}/></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center"><View className={`h-8 w-8 items-center justify-center rounded-full ${enabled ? "bg-[#0879df]" : "bg-raised"}`}><ArrowUp size={21} strokeWidth={3} color={enabled ? "#ffffff" : "#99999f"}/></View></Pressable>
+    {approvals.length > 0 && <ScrollView horizontal className="max-h-12" keyboardShouldPersistTaps="handled">{approvals.map(message => <Pressable key={message.id} onPress={() => setApprovalId(message.id)} accessibilityRole="button" className="mx-4 min-h-11 justify-center"><Text className="text-sm text-accent">{message.interaction?.status === "pending" ? "Bot 需要你的批准" : message.interaction?.title}</Text></Pressable>)}</ScrollView>}
+    <Modal visible={!!approval?.interaction} onRequestClose={() => setApprovalId(null)} animationType={reduced ? "none" : "slide"}>
+      <View className="flex-1 bg-app px-4" style={{paddingTop:insets.top+8,paddingBottom:insets.bottom}}>
+        <Pressable accessibilityLabel="关闭审批" accessibilityRole="button" onPress={() => setApprovalId(null)} className="h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised"><X color={controlInk} size={22}/></Pressable>
+        {approval?.interaction && <ScrollView contentContainerStyle={{paddingVertical:40}}><Text className="mb-5 px-4 text-[22px] text-ink">{approval.interaction.status === "pending" ? "Bot 需要你的批准" : "审批详情"}</Text><View className="rounded-2xl bg-panel p-4"><InteractionCard message={{...approval,interaction:approval.interaction}} /></View></ScrollView>}
       </View>
-    </View>
+    </Modal>
+    <View style={{width: "100%", maxWidth: 722, alignSelf: "center", paddingHorizontal: 16}} className={compact ? "flex-row items-end gap-2" : ""}>
+      {compact && attachmentButton}
+      <View className={compact ? "min-w-0 flex-1 rounded-[23px] border border-hairline bg-raised" : "rounded-[16px] border border-hairline bg-panel p-[9px]"}>
+        {files.length > 0 && <ScrollView horizontal className="p-2"><AttachmentTray rows={files} remove={key => store.clearAttachments(id,[key])} retry={key => store.retryAttachment(id,key)} /></ScrollView>}
+        <View className={compact ? "flex-row items-end" : ""}>
+      <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder={agent ? `向 ${agent.name} 提问` : "消息"} accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor={colors["ink-secondary"]} className={compact ? "min-w-0 flex-1 max-h-32 min-h-11 px-3 py-2 text-[17px] text-ink" : "max-h-32 min-h-[48px] px-1 py-1 text-[14px] text-ink"} onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
+        <View className="flex-row items-center justify-between">
+        {!compact && attachmentButton}
+      <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center"><View className={`h-8 w-8 items-center justify-center rounded-full ${enabled ? "bg-ink" : "bg-raised"}`}><ArrowUp size={21} strokeWidth={3} color={enabled ? colors.app : "#99999f"}/></View></Pressable>
+        </View>
+        </View>
+      </View>
     </View>
   </KeyboardAvoidingView>;
 }
