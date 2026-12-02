@@ -47,5 +47,13 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   const longText = page.getByTestId("bubble-bot:run:link").getByTestId("bot-message-text");
   expect(await longText.textContent()).toBe(`资料链接\n${link}`);
   expect(await longText.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await shortText.evaluate(el => getComputedStyle(el).userSelect)).toBe("none");
+  const bounds = await shortText.boundingBox();
+  await page.mouse.move(bounds!.x + 6, bounds!.y + 6);
+  await page.mouse.down();
+  try { await expect(page.getByRole("button", {name:"复制",exact:true})).toBeVisible(); }
+  finally { await page.mouse.up(); }
+  await page.getByRole("button",{name:"回复",exact:true}).click();
+  await expect(page.getByRole("textbox",{name:"Message Scout",exact:true})).toHaveValue(`> ${short}\n\n`);
   await page.screenshot({path: "test-results/bot-conversation-390.png"});
 });

@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react-native";
+import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ArrowDown, ArrowUp, Check, Pencil, Trash2, UsersRound, ChevronRight, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/store";
 import { uid } from "@/lib/channel";
 import { botGroupKey, type GroupAction } from "@/lib/groups";
+import { BlobAvatar } from "@/components/BlobAvatar";
+import { avatarFields } from "@/lib/avatar";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/cn";
 
 const CIRCLE = "h-11 w-11 items-center justify-center rounded-full bg-raised active:bg-raised-hover";
@@ -16,6 +19,10 @@ export default function GroupsScreen() {
   const { agents, groups, groupsReady, updateGroups, canManage, settings, request, reconnect } = useStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [step,setStep] = useState<"members" | "name" | null>(null);
+  const reduced = useReducedMotion();
+  const [search,setSearch] = useState("");
+  function closeCreation() { if (!saving) {setStep(null);setError(null);} }
   const [chatName, setChatName] = useState("");
   const [members, setMembers] = useState<string[]>([]);
   const [name, setName] = useState("");
@@ -37,17 +44,28 @@ export default function GroupsScreen() {
     <View className="mb-4 flex-row items-center">
       <Pressable accessibilityRole="button" accessibilityLabel="Close groups" className={CIRCLE} onPress={() => router.dismissTo("/")}><X size={20} color={ICON} /></Pressable>
     </View>
-    {canManage && agents.length >= 2 && <View className="mb-5 rounded-xl bg-panel p-4">
-      <Text accessibilityRole="header" className="mb-2 text-lg font-semibold text-ink">New group chat</Text>
-      <TextInput value={chatName} onChangeText={setChatName} maxLength={100} placeholder="Group chat name" accessibilityLabel="Group chat name" className="min-h-11 border-b border-hairline text-base text-ink" />
-      {availableMembers.map(agent => <Pressable key={agent.id} accessibilityRole="checkbox" accessibilityState={{ checked: members.includes(agent.id) }} disabled={!members.includes(agent.id) && members.length >= 8} onPress={() => setMembers(members.includes(agent.id) ? members.filter(id => id !== agent.id) : [...members, agent.id])} className="min-h-11 flex-row items-center justify-between"><Text className="text-base text-ink">{agent.name}</Text>{members.includes(agent.id) && <Check size={18} color={ICON}/>}</Pressable>)}
-      <Pressable accessibilityRole="button" disabled={saving || members.length < 2 || !chatName.trim()} className={cn("min-h-11 items-center justify-center rounded-lg bg-ink", (saving || members.length < 2 || !chatName.trim()) && "opacity-40")} onPress={async () => {
-        setSaving(true); setError(null);
-        try { await request("/api/zakurabot/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: chatName, members, spaceId: groupSpace }) }); await reconnect(); router.dismissTo("/"); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-        finally { setSaving(false); }
-      }}><Text className="font-semibold text-app">Create group chat</Text></Pressable>
-    </View>}
+    {canManage && agents.length >= 2 && <Pressable accessibilityRole="button" onPress={() => {setMembers([]);setChatName("");setSearch("");setError(null);setStep("members");}} className="mb-5 flex-row items-center gap-3 rounded-2xl bg-panel px-4 py-3 active:bg-raised">
+      <View className="h-10 w-10 items-center justify-center rounded-full bg-accent"><UsersRound size={21} color="white"/></View><Text className="flex-1 text-[17px] font-semibold text-ink">New group chat</Text><ChevronRight size={18} color={ICON}/>
+    </Pressable>}
+    <Modal visible={step !== null} animationType={reduced ? "none" : "slide"} presentationStyle="pageSheet" onRequestClose={closeCreation}>
+      <View accessibilityViewIsModal className="flex-1 bg-app" style={{paddingTop:Math.max(insets.top,12),paddingBottom:Math.max(insets.bottom,12)}}>
+        <View className="flex-row items-center justify-between border-b border-hairline px-4 py-2">
+          <Pressable disabled={saving} accessibilityRole="button" onPress={step === "name" ? () => setStep("members") : closeCreation}><Text className="py-2 text-base text-accent">{step === "name" ? "Back" : "Cancel"}</Text></Pressable>
+          <Text accessibilityRole="header" className="text-[17px] font-semibold text-ink">{step === "name" ? "New group chat" : "Add members"}</Text>
+          {step === "members" ? <Pressable accessibilityRole="button" disabled={members.length<2} onPress={() => setStep("name")}><Text className={cn("py-2 font-semibold text-accent",members.length<2 && "opacity-40")}>Next</Text></Pressable> : <Pressable accessibilityRole="button" accessibilityLabel="Create group chat" disabled={saving || !chatName.trim()} onPress={async () => {
+            setSaving(true);setError(null);
+            try {await request("/api/zakurabot/groups",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:chatName.trim(),members,spaceId:groupSpace})});setStep(null);await reconnect();router.dismissTo("/");}
+            catch(cause){setError(cause instanceof Error ? cause.message : String(cause));}finally{setSaving(false);}
+          }}><Text className={cn("py-2 font-semibold text-accent",(saving || !chatName.trim()) && "opacity-40")}>Create</Text></Pressable>}
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,width:"100%",maxWidth:640,alignSelf:"center"}}>
+          {step === "name" ? <View className="mb-5 flex-row items-center gap-4"><View className="h-14 w-14 items-center justify-center rounded-full bg-accent"><UsersRound color="white" size={28}/></View><TextInput autoFocus value={chatName} onChangeText={setChatName} maxLength={100} placeholder="Group chat name" accessibilityLabel="Group chat name" className="min-h-12 flex-1 border-b border-hairline text-lg text-ink"/></View> : <TextInput accessibilityLabel="Search members" placeholder="Search members" value={search} onChangeText={setSearch} className="mb-4 rounded-full bg-panel px-4 py-3 text-base text-ink"/>}
+          <Text className="mb-2 px-1 text-sm font-medium text-ink-secondary">{members.length} / 8 members</Text>
+          {availableMembers.filter(agent => step === "name" ? members.includes(agent.id) : agent.name.toLowerCase().includes(search.trim().toLowerCase())).map(agent => <Pressable key={agent.id} accessibilityRole="checkbox" accessibilityState={{checked:members.includes(agent.id)}} disabled={step === "name" || (!members.includes(agent.id) && members.length>=8)} onPress={() => setMembers(items => items.includes(agent.id) ? items.filter(id => id!==agent.id) : [...items,agent.id])} className="flex-row items-center gap-3 border-b border-hairline py-3"><BlobAvatar size={38} name={agent.name} {...avatarFields(agent)}/><View className="flex-1"><Text className="text-base font-medium text-ink">{agent.name}</Text><Text className="text-xs text-ink-secondary">{agent.spaceName}</Text></View>{step === "members" && <View className={cn("h-6 w-6 items-center justify-center rounded-full border border-hairline",members.includes(agent.id) && "border-accent bg-accent")}>{members.includes(agent.id) && <Check size={16} color="white"/>}</View>}</Pressable>)}
+          {error && <Text accessibilityRole="alert" className="mt-2 text-danger">{error}</Text>}
+        </ScrollView>
+      </View>
+    </Modal>
     <Text accessibilityRole="header" className="mb-2 px-4 text-[13px] text-ink-secondary">Groups</Text>
     <View className="mb-4 overflow-hidden rounded-3xl bg-panel">
       <View className="mx-4 min-h-14 flex-row items-center gap-3 py-2">
