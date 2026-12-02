@@ -9,6 +9,7 @@ import { useStore } from "@/lib/store";
 import { validateLiveSettings } from "@/lib/channel";
 import { applyTheme } from "@/lib/settings";
 import { DEFAULT_SETTINGS, type ThemePreference } from "@/lib/types";
+import { ReleaseUpdates } from "@/components/ReleaseUpdates";
 import { FeedbackSheet } from "@/components/FeedbackSheet";
 import { PluginsModal } from "@/components/PluginsModal";
 import { useScreenFocus } from "@/lib/use-screen-focus";
@@ -39,6 +40,7 @@ export default function SettingsScreen() {
   const { settings, settingsReady, updateSettings, profiles, switchInstance, signOut, authNotice, spaces, switchSpace } = useStore();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [section, setSection] = useState<"General" | "Updates">("General");
   const [baseUrl, setBaseUrl] = useState(settings.zakuraBaseUrl);
   const [token, setToken] = useState(settings.authToken);
   const [useMock, setUseMock] = useState(settings.useMockChannel);
@@ -104,10 +106,17 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView ref={screenRef} className="flex-1 bg-app" keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: 16, paddingBottom: Math.max(insets.bottom, 24), width: "100%", maxWidth: 680, alignSelf: "center" }}>
+      contentContainerStyle={{ padding: 16, paddingTop: Math.max(insets.top, 16), paddingBottom: Math.max(insets.bottom, 24), width: "100%", maxWidth: 680, alignSelf: "center" }}>
       <Head><title>Settings · Zakura Bot</title></Head>
-      <Text ref={headingRef} {...(Platform.OS === "web" ? { tabIndex: -1 } : {})}
-        className="mb-2 px-4 pt-2 text-[13px] text-ink-secondary" accessibilityRole="header">Your connection</Text>
+      <View className="mb-3 flex-row items-center justify-between px-2">
+        <Text ref={headingRef} {...(Platform.OS === "web" ? { tabIndex: -1 } : {})} accessibilityRole="header" className="text-[30px] font-bold tracking-tight text-ink">Settings</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close settings" onPress={close} className="min-h-11 justify-center px-2"><Text className="text-base text-accent">Close</Text></Pressable>
+      </View>
+      <View className="mb-5 flex-row rounded-xl bg-panel p-1">
+        {(["General", "Updates"] as const).map(item => <Pressable key={item} accessibilityRole="tab" accessibilityState={{selected: section === item}} onPress={() => setSection(item)} className={cn("min-h-11 flex-1 items-center justify-center rounded-lg",section === item && "bg-raised")}><Text className={cn("text-[15px]", section === item ? "font-semibold text-ink" : "text-ink-secondary")}>{item}</Text></Pressable>)}
+      </View>
+      {section === "Updates" ? <ReleaseUpdates version={version} /> : <>
+      <Text className="mb-2 px-4 text-[13px] text-ink-secondary" accessibilityRole="header">Your connection</Text>
       <Card>
         <Row first>
           <Text className="text-[17px] text-ink">Demo mode</Text>
@@ -240,16 +249,8 @@ export default function SettingsScreen() {
           <Text className="text-[16px] font-semibold text-app">{saving ? "Saving…" : saved ? "Saved" : "Save"}</Text>
         </Pressable>
         <Text accessibilityLiveRegion="polite" className="mt-2 text-center text-[12px] text-ink-secondary">{saved ? "Settings saved on this device." : " "}</Text>
-        <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Close settings"
-          className="mt-1 min-h-11 items-center justify-center rounded-full py-3 active:bg-panel">
-          <Text className="text-[15px] text-ink-secondary">Close</Text>
-        </Pressable>
       </View>
-
-      <View className="mt-10 items-center gap-2">
-        <View className="h-14 w-14 rounded-full bg-ink" />
-        <Text className="mt-2 text-[20px] font-medium text-ink">Zakura Bot</Text>
-      </View>
+      </>}
 
       <Modal visible={confirmSignOut} transparent animationType="fade" onRequestClose={() => setConfirmSignOut(false)} statusBarTranslucent>
         <View className="flex-1 items-center justify-center bg-black/60 px-6" accessibilityViewIsModal>
