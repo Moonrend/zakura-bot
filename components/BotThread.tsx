@@ -143,12 +143,10 @@ export function BotThread({ id }: { id: string }) {
     </Modal>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
-    <View className="mx-3 flex-row items-end gap-2 pt-1">
+    <View className="mx-3 mt-1 flex-row items-end rounded-[24px] border border-hairline bg-panel px-1 py-0.5">
       <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center rounded-full active:bg-panel" onPress={chooseAttachment}><Plus size={20} color={colors.ink}/></Pressable>
-      <View className="min-w-0 flex-1 flex-row items-end rounded-[23px] border border-hairline bg-panel pl-4">
       <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor={colors["ink-secondary"]} className="max-h-32 min-h-11 flex-1 py-2.5 text-[17px] text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center"><View className={`h-8 w-8 items-center justify-center rounded-full ${enabled ? "bg-[#0879df]" : "bg-raised"}`}><ArrowUp size={21} strokeWidth={3} color={enabled ? "#ffffff" : "#99999f"}/></View></Pressable>
-      </View>
     </View>
   </KeyboardAvoidingView>;
 }

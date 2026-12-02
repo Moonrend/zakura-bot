@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/store";
 import { uid } from "@/lib/channel";
 import { botGroupKey, type GroupAction } from "@/lib/groups";
+import { Field } from "@/components/ui/Field";
 import { BlobAvatar } from "@/components/BlobAvatar";
 import { avatarFields } from "@/lib/avatar";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
@@ -62,7 +63,7 @@ export default function GroupsScreen() {
           }}><Text className={cn("py-2 font-semibold text-accent",(saving || !chatName.trim()) && "opacity-40")}>Create</Text></Pressable>}
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,width:"100%",maxWidth:640,alignSelf:"center"}}>
-          {step === "name" ? <View className="mb-5 flex-row items-center gap-4"><View className="h-14 w-14 items-center justify-center rounded-full bg-panel"><UsersRound color={colors.ink} size={28}/></View><TextInput autoFocus value={chatName} onChangeText={setChatName} maxLength={100} placeholder="Group chat name" accessibilityLabel="Group chat name" className="min-h-12 flex-1 border-b border-hairline text-lg text-ink"/></View> : <TextInput accessibilityLabel="Search members" placeholder="Search members" value={search} onChangeText={setSearch} className="mb-4 rounded-xl bg-panel px-4 py-3 text-base text-ink"/>}
+          {step === "name" ? <View className="mb-5 flex-row items-center gap-4"><View className="h-14 w-14 items-center justify-center rounded-full bg-panel"><UsersRound color={colors.ink} size={28}/></View><TextInput autoFocus value={chatName} onChangeText={setChatName} maxLength={100} placeholder="Group chat name" accessibilityLabel="Group chat name" className="min-h-12 flex-1 border-b border-hairline text-lg text-ink"/></View> : <Field containerClassName="mb-4 rounded-xl bg-panel" placeholderTextColor={colors["ink-secondary"]} accessibilityLabel="Search members" placeholder="Search members" value={search} onChangeText={setSearch}/>}
           <Text className="mb-2 px-1 text-sm font-medium text-ink-secondary">{members.length} / 8 members</Text>
           {availableMembers.filter(agent => step === "name" ? members.includes(agent.id) : agent.name.toLowerCase().includes(search.trim().toLowerCase())).map(agent => <Pressable key={agent.id} accessibilityRole="checkbox" accessibilityState={{checked:members.includes(agent.id)}} disabled={step === "name" || (!members.includes(agent.id) && members.length>=8)} onPress={() => setMembers(items => items.includes(agent.id) ? items.filter(id => id!==agent.id) : [...items,agent.id])} className="flex-row items-center gap-3 border-b border-hairline py-3"><BlobAvatar size={38} name={agent.name} {...avatarFields(agent)}/><View className="flex-1"><Text className="text-base font-medium text-ink">{agent.name}</Text><Text className="text-xs text-ink-secondary">{agent.spaceName}</Text></View>{step === "members" && <View className={cn("h-6 w-6 items-center justify-center rounded-full border border-hairline",members.includes(agent.id) && "border-accent bg-accent")}>{members.includes(agent.id) && <Check size={16} color="white"/>}</View>}</Pressable>)}
           {error && <Text accessibilityRole="alert" className="mt-2 text-danger">{error}</Text>}

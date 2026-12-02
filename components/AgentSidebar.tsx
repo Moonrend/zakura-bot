@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextIn
 import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Circle, Copy, EyeOff, FolderInput, FolderPlus, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Field } from "./ui/Field";
 import { BlobAvatar } from "./BlobAvatar";
 import { formatTime, useStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
@@ -142,13 +143,8 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   return (
     <View className="h-full w-full bg-app" style={{ paddingTop: Math.max(insets.top, 12) }}
       role={Platform.OS === "web" ? "navigation" : undefined} accessibilityLabel="Agent conversations">
-      <View className="flex-row items-center justify-between px-3 pt-1">
-        <Pressable onPress={() => open("/settings")} className={circle} accessibilityRole="button" accessibilityLabel="Open settings">
-          <View className="h-8 w-8 items-center justify-center rounded-full bg-raised"><Text numberOfLines={1} className="text-xs font-semibold text-ink">{initials}</Text></View>
-        </Pressable>
-        <Pressable className="mx-2 min-h-11 min-w-0 flex-1 justify-center" accessibilityRole="button" disabled={!spaces.length} accessibilityLabel="Switch Space" accessibilityState={{ expanded: spaceMenu }} onPress={() => setSpaceMenu(!spaceMenu)}>
-          <View className="flex-row items-center gap-1"><Text numberOfLines={1} className="max-w-full shrink text-xs text-ink-secondary">{settings.spaceName || "Zakura"}</Text>{spaces.length > 1 && <ChevronDown size={13} color={colors["ink-secondary"]} />}</View>
-        </Pressable>
+      <View className="flex-row items-center justify-between px-3 pb-3 pt-1">
+        <Text accessibilityRole="header" className="min-w-0 flex-1 px-2 text-[30px] font-bold tracking-tight text-ink">Bots</Text>
         <Text accessibilityLiveRegion="polite" style={SR_ONLY}>{connectionLabel}</Text>
         <View className="flex-row items-center">
           <Pressable onPress={() => open("/groups")} className={circle} accessibilityRole="button" accessibilityLabel="Manage groups">
@@ -165,31 +161,17 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
         </View>
       </View>
 
-      <Text accessibilityRole="header" className="px-5 pb-3 text-[32px] font-bold tracking-tight text-ink">Bots</Text>
-      {spaceMenu ? <ScrollView className="mx-3 mb-2 max-h-48 shrink-0 rounded-xl bg-panel">{spaces.map(space => <Pressable key={space.id} accessibilityRole="button" accessibilityState={{ selected: space.id === settings.spaceId }} className="min-h-11 flex-row items-center justify-between px-4" onPress={async () => {
-        try { await switchSpace(space); setSpaceMenu(false); setSpaceError(""); setQuery(""); }
-        catch (cause) { setSpaceError(cause instanceof Error ? cause.message : String(cause)); }
-      }}><Text className="text-base text-ink">{space.name}</Text>{space.id === settings.spaceId && <Check size={16} color={colors["ink-secondary"]} />}</Pressable>)}</ScrollView> : null}
-      {!!spaceError && <Text accessibilityRole="alert" className="px-4 text-warning">{spaceError}</Text>}
-      <ScrollView ref={listRef} className="sidebar-scroll min-h-0 flex-1" contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) }} keyboardShouldPersistTaps="handled"
+      <ScrollView ref={listRef} className="sidebar-scroll min-h-0 flex-1" contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled"
         accessibilityLabel="Agent list" role={Platform.OS === "web" ? "region" : undefined}
         tabIndex={Platform.OS === "web" ? 0 : undefined}>
         {/* Use visible window dimensions: a height media query still sees the
             taller layout viewport while a mobile keyboard covers the page. */}
         <View className={cn("sidebar-search bg-app px-4 pb-1", pinSearch && "sidebar-search-pinned")}
           onLayout={(event) => setSearchHeight(event.nativeEvent.layout.height)}>
-          <View className="min-h-11 flex-row items-center gap-2 rounded-xl bg-panel pl-3">
-            <Search size={16} color={colors["ink-secondary"]} />
-            <TextInput ref={searchRef} value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={colors["ink-secondary"]}
-              accessibilityLabel="Search agents" className="min-w-0 flex-1 py-3 text-[15px] text-ink"
-              autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
-            {query ? (
-              <Pressable onPress={() => { setQuery(""); searchRef.current?.focus(); }} className="h-11 w-11 items-center justify-center rounded-full"
-                accessibilityRole="button" accessibilityLabel="Clear search">
-                <X size={16} color={colors["ink-secondary"]} />
-              </Pressable>
-            ) : <View className="w-4" />}
-          </View>
+          <Field ref={searchRef} containerClassName="rounded-xl bg-panel" value={query} onChangeText={setQuery}
+            placeholder="Search" placeholderTextColor={colors["ink-secondary"]} accessibilityLabel="Search agents"
+            autoCorrect={false} autoCapitalize="none" returnKeyType="search" icon={<Search size={16} color={colors["ink-secondary"]} />}
+            trailing={query ? <Pressable onPress={() => { setQuery(""); searchRef.current?.focus(); }} className="h-11 w-11 items-center justify-center" accessibilityRole="button" accessibilityLabel="Clear search"><X size={16} color={colors["ink-secondary"]} /></Pressable> : null} />
           <View className="flex-row gap-1 pt-1">
             {[false, true].map((onlyUnread) => (
               <Pressable key={String(onlyUnread)} ref={onlyUnread ? unreadFilterRef : undefined}
@@ -293,6 +275,20 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
           <Text className="text-[13px] text-ink-secondary">Hidden bots ({hiddenBots.length})</Text>
         </Pressable> : null}
       </View> : null}
+      {spaceMenu ? <ScrollView className="mx-3 mb-2 max-h-48 shrink-0 rounded-xl bg-panel">{spaces.map(space => <Pressable key={space.id} accessibilityRole="button" accessibilityState={{ selected: space.id === settings.spaceId }} className="min-h-11 flex-row items-center justify-between px-4" onPress={async () => {
+        try { await switchSpace(space); setSpaceMenu(false); setSpaceError(""); setQuery(""); }
+        catch (cause) { setSpaceError(cause instanceof Error ? cause.message : String(cause)); }
+      }}><Text className="text-base text-ink">{space.name}</Text>{space.id === settings.spaceId && <Check size={16} color={colors["ink-secondary"]} />}</Pressable>)}</ScrollView> : null}
+      {!!spaceError && <Text accessibilityRole="alert" className="px-4 text-warning">{spaceError}</Text>}
+      <View className="flex-row items-center border-t border-hairline px-4 pt-2" style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
+        <Pressable onPress={() => open("/settings")} accessibilityRole="button" accessibilityLabel="Open settings" className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 rounded-xl active:bg-panel">
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-raised"><Text className="text-xs font-semibold text-ink">{initials}</Text></View>
+          <Text numberOfLines={1} className="shrink text-[14px] font-medium text-ink">{profileLabel}</Text>
+        </Pressable>
+        <Pressable className="min-h-11 max-w-[48%] justify-center px-2" accessibilityRole="button" disabled={!spaces.length} accessibilityLabel="Switch Space" accessibilityState={{ expanded: spaceMenu }} onPress={() => setSpaceMenu(!spaceMenu)}>
+          <View className="flex-row items-center gap-1"><Text numberOfLines={1} className="max-w-full shrink text-xs text-ink-secondary">{settings.spaceName || "Zakura"}</Text>{spaces.length > 1 && <ChevronDown size={13} color={colors["ink-secondary"]} />}</View>
+        </Pressable>
+      </View>
       {menu && menuAgent ? <>
         <Pressable className="absolute inset-0" onPress={closeMenu} accessible={false} focusable={false} />
         <View accessibilityViewIsModal className="absolute overflow-hidden rounded-2xl border border-hairline bg-panel"

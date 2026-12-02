@@ -36,6 +36,8 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   await expect(transcript.getByLabel("正在执行…")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Copy message|Retry message|Stop generating/ })).toHaveCount(0);
   await page.setViewportSize({width: 390, height: 844});
+  await expect(page.getByRole("button", {name:"Open settings"})).toBeInViewport();
+  await page.screenshot({path: "test-results/bot-inbox-390.png"});
   await page.getByRole("button", { name: /^Scout[.,]/ }).click();
   const short = "收到，我来处理。";
   const link = "https://example.test/" + "attachment".repeat(10);
