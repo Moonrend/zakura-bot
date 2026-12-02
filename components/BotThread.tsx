@@ -182,7 +182,7 @@ export function BotThread({ id }: { id: string }) {
     <View pointerEvents="box-none" style={{width: "100%", maxWidth: 722, alignSelf: "center", paddingHorizontal: 16}} className={compact ? "flex-row items-end gap-2" : ""}>
       {compact && attachmentButton}
       <View className={compact ? "min-w-0 flex-1 rounded-[23px] border border-hairline bg-raised" : "rounded-[16px] border border-hairline bg-panel p-[9px]"}>
-        {files.length > 0 && <ScrollView horizontal style={{flexGrow:0,maxHeight:Math.min(168,height*0.24)}} className="p-2"><AttachmentTray rows={files} remove={key => store.clearAttachments(id,[key])} retry={key => store.retryAttachment(id,key)} /></ScrollView>}
+        {files.length > 0 && <ScrollView horizontal style={{flexGrow:0}} className="p-2"><AttachmentTray rows={files} remove={key => store.clearAttachments(id,[key])} retry={key => store.retryAttachment(id,key)} /></ScrollView>}
         <View className={compact ? "flex-row items-end" : ""}>
       <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder={agent ? `向 ${agent.name} 提问` : "消息"} accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor={colors["ink-secondary"]} className={compact ? "min-w-0 flex-1 max-h-32 min-h-11 px-3 py-2 text-[17px] text-ink" : "max-h-32 min-h-[48px] px-1 py-1 text-[14px] text-ink"} onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
         <View className="flex-row items-center justify-between">
