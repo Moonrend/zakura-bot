@@ -48,6 +48,7 @@ export function BotThread({ id }: { id: string }) {
   const colors = themeColors(scheme);
   // Web surfaces resolve NativeWind variables at the rendered element.
   const controlInk = Platform.OS === "web" ? "rgb(var(--color-ink))" : colors.ink;
+  const [composerHeight, setComposerHeight] = useState(0);
   const [threadWidth, setThreadWidth] = useState(0);
   const {width,height} = useWindowDimensions();
   const compact = width < 768;
@@ -131,7 +132,8 @@ export function BotThread({ id }: { id: string }) {
         <ChevronRight size={13} color={controlInk} />
       </Pressable>}
     </View>}
-    <FlatList ListHeaderComponent={transition.waiting ? <BubbleEntrance fromHeight={0} reduced={reduced}><TypingBubble label={executing ? "正在执行…" : "正在思考…"}/></BubbleEntrance> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: compact ? 16 : 28, paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
+    <View style={{flex:1, position:"relative"}}>
+    <FlatList ListHeaderComponent={transition.waiting ? <BubbleEntrance fromHeight={0} reduced={reduced}><TypingBubble label={executing ? "正在执行…" : "正在思考…"}/></BubbleEntrance> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: composerHeight + (compact ? 12 : 16), paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
       const mine = item.role === "user";
       const sender = store.agents.find(person => person.id === (item.senderAgentId ?? id));
       const before = rows[index + 1];
@@ -167,6 +169,7 @@ export function BotThread({ id }: { id: string }) {
         </ScrollView>
       </View>
     </Modal>}
+    <View pointerEvents="box-none" onLayout={event => setComposerHeight(event.nativeEvent.layout.height)} style={{position:"absolute", bottom:0, left:0, right:0}}>
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {agent && !store.settings.useMockChannel && <BotReviews key={`${store.settings.profileId}:${store.settings.zakuraBaseUrl}:${id}`} agentId={id} />}
     {approvals.length > 0 && <ScrollView horizontal className="max-h-12" keyboardShouldPersistTaps="handled">{approvals.map(message => <Pressable key={message.id} onPress={() => setApprovalId(message.id)} accessibilityRole="button" className="mx-4 min-h-11 justify-center"><Text className="text-sm text-accent">{message.interaction?.status === "pending" ? "Bot 需要你的批准" : message.interaction?.title}</Text></Pressable>)}</ScrollView>}
@@ -176,10 +179,10 @@ export function BotThread({ id }: { id: string }) {
         {approval?.interaction && <ScrollView contentContainerStyle={{paddingVertical:40}}><Text className="mb-5 px-4 text-[22px] text-ink">{approval.interaction.status === "pending" ? "Bot 需要你的批准" : "审批详情"}</Text><View className="rounded-2xl bg-panel p-4"><InteractionCard message={{...approval,interaction:approval.interaction}} /></View></ScrollView>}
       </View>
     </Modal>
-    <View style={{width: "100%", maxWidth: 722, alignSelf: "center", paddingHorizontal: 16}} className={compact ? "flex-row items-end gap-2" : ""}>
+    <View pointerEvents="box-none" style={{width: "100%", maxWidth: 722, alignSelf: "center", paddingHorizontal: 16}} className={compact ? "flex-row items-end gap-2" : ""}>
       {compact && attachmentButton}
       <View className={compact ? "min-w-0 flex-1 rounded-[23px] border border-hairline bg-raised" : "rounded-[16px] border border-hairline bg-panel p-[9px]"}>
-        {files.length > 0 && <ScrollView horizontal className="p-2"><AttachmentTray rows={files} remove={key => store.clearAttachments(id,[key])} retry={key => store.retryAttachment(id,key)} /></ScrollView>}
+        {files.length > 0 && <ScrollView horizontal style={{flexGrow:0,maxHeight:Math.min(168,height*0.24)}} className="p-2"><AttachmentTray rows={files} remove={key => store.clearAttachments(id,[key])} retry={key => store.retryAttachment(id,key)} /></ScrollView>}
         <View className={compact ? "flex-row items-end" : ""}>
       <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder={agent ? `向 ${agent.name} 提问` : "消息"} accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor={colors["ink-secondary"]} className={compact ? "min-w-0 flex-1 max-h-32 min-h-11 px-3 py-2 text-[17px] text-ink" : "max-h-32 min-h-[48px] px-1 py-1 text-[14px] text-ink"} onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
         <View className="flex-row items-center justify-between">
@@ -188,6 +191,8 @@ export function BotThread({ id }: { id: string }) {
         </View>
         </View>
       </View>
+    </View>
+    </View>
     </View>
   </KeyboardAvoidingView>;
 }
