@@ -72,8 +72,17 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   await expect(page.getByRole("button", { name: /Copy message|Retry message|Stop generating/ })).toHaveCount(0);
   await page.setViewportSize({width: 390, height: 844});
   await expect(page.getByRole("button", {name:"Open settings"})).toBeInViewport();
+  const rosterRow = await page.getByRole("button", {name: /^Scout[.,]/}).boundingBox();
+  expect(rosterRow?.height).toBe(58);
   await page.screenshot({path: "test-results/bot-inbox-390.png"});
   await page.getByRole("button", { name: /^Scout[.,]/ }).click();
+  const contact = page.getByRole("button", {name:"Contact details for Scout"});
+  const header = await contact.locator("..").boundingBox();
+  expect(header?.height).toBe(51);
+  const editor = await page.getByRole("textbox", {name:"Message Scout", exact:true}).boundingBox();
+  const attachment = await page.getByRole("button", {name:"Add attachments"}).boundingBox();
+  expect(editor!.height).toBeGreaterThanOrEqual(48);
+  expect(attachment!.y).toBeGreaterThanOrEqual(editor!.y + editor!.height - 1);
   const short = "收到，我来处理。";
   const link = "https://example.test/" + "attachment".repeat(10);
   reply("bot:run:short", short);
