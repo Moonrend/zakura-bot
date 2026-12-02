@@ -1,5 +1,40 @@
 import { expect, test } from "@playwright/test";
 
+for (const theme of ["light", "dark"] as const) {
+  test(`mobile thread controls have visible strokes in ${theme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript((theme) => localStorage.setItem("zakura-bot.settings.v1", JSON.stringify({
+      theme, zakuraBaseUrl: location.origin, authToken: "test-token", useMockChannel: false,
+    })), theme);
+    await page.routeWebSocket("**/api/zakurabot/ws", socket => socket.onMessage(raw => {
+      if (JSON.parse(String(raw)).type === "hello") socket.send(JSON.stringify({type: "ready", protocol: 1, agents: [{id: "one", name: "Scout", status: "idle"}]}));
+    }));
+    await page.goto("/");
+    await page.getByRole("button", {name: /^Scout[.,]/}).click();
+    for (const name of ["Open agent list", "Add attachments"]) {
+      const icon = page.getByRole("button", { name, exact: true }).locator("svg");
+      await expect(icon).toBeVisible();
+      const contrast = await icon.evaluate(svg => {
+        let background = "transparent";
+        for (let el: Element | null = svg; el; el = el.parentElement) {
+          background = getComputedStyle(el).backgroundColor;
+          if (background.startsWith("rgb(")) break;
+        }
+        function luminance(color: string) {
+          const channels = (color.match(/[\d.]+/g) ?? []).map(value => Number(value) / 255)
+            .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+        }
+        const fg = luminance(getComputedStyle(svg.querySelector("path") ?? svg).stroke);
+        const bg = luminance(background);
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      });
+      expect(contrast, name).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
 test("bot conversation displays deliveries and generic run state", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("zakura-bot.settings.v1", JSON.stringify({ zakuraBaseUrl: location.origin, authToken: "test-token", useMockChannel: false })));
   let emit: (event: object) => void = () => { throw new Error("channel not connected"); };
