@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, TextInput, View, useColorScheme, useWindowDimensions } from "react-native";
 import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Circle, Copy, EyeOff, FolderInput, FolderPlus, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -10,6 +10,7 @@ import { useFocusOnRemoval } from "@/lib/use-focus-on-removal";
 import { botGroupKey, groupedAgents } from "@/lib/groups";
 import { filterAgentsBySpace } from "@/lib/agents";
 import { avatarFields } from "@/lib/avatar";
+import { resolveTheme, themeColors } from "@/lib/theme";
 import type { Agent } from "@/lib/types";
 
 const STATUS_DOT = { idle: "bg-success", busy: "bg-warning", offline: "" };
@@ -17,7 +18,7 @@ const STATUS_LABEL = { idle: "Available", busy: "Working", offline: "Offline" };
 // Screen readers still hear channel state; sighted users get the per-bot dots
 // and the recovery banner instead of a status subtitle.
 const SR_ONLY = { position: "absolute" as const, width: 1, height: 1, overflow: "hidden" as const, opacity: 0 };
-const ICON = "#d4d4d4";
+
 const ROSTER_TIMEOUT_MS = 10_000;
 
 export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
@@ -31,6 +32,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const colors = themeColors(resolveTheme(settings.theme, useColorScheme()));
   const compact = width < 768;
   const pinSearch = height >= 400;
   const searchRef = useRef<TextInput>(null);
@@ -129,7 +131,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
     setSidebarOpen(false);
     router.push(path);
   };
-  const circle = "h-11 w-11 items-center justify-center rounded-full bg-raised active:bg-raised-hover";
+  const circle = "h-11 w-11 items-center justify-center rounded-full active:bg-raised-hover";
   const menuWidth = 232;
   const menuLeft = menu ? Math.max(8, Math.min(menu.x, width - menuWidth - 8)) : 0;
   const menuTop = menu ? Math.max(8, Math.min(menu.y, height - 288)) : 0;
@@ -140,34 +142,34 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   return (
     <View className="h-full w-full bg-app" style={{ paddingTop: Math.max(insets.top, 12) }}
       role={Platform.OS === "web" ? "navigation" : undefined} accessibilityLabel="Agent conversations">
-      <View className="flex-row items-center justify-between px-4 pb-3 pt-1">
+      <View className="flex-row items-center justify-between px-3 pt-1">
         <Pressable onPress={() => open("/settings")} className={circle} accessibilityRole="button" accessibilityLabel="Open settings">
-          <Text className="text-[15px] font-semibold text-ink-secondary">{initials}</Text>
+          <View className="h-8 w-8 items-center justify-center rounded-full bg-raised"><Text numberOfLines={1} className="text-xs font-semibold text-ink">{initials}</Text></View>
         </Pressable>
         <Pressable className="mx-2 min-h-11 min-w-0 flex-1 justify-center" accessibilityRole="button" disabled={!spaces.length} accessibilityLabel="Switch Space" accessibilityState={{ expanded: spaceMenu }} onPress={() => setSpaceMenu(!spaceMenu)}>
-          <View className="flex-row items-center gap-1"><Text numberOfLines={1} className="max-w-full shrink text-xs text-ink-secondary">{settings.spaceName || "Zakura"}</Text>{spaces.length > 1 && <ChevronDown size={13} color={ICON} />}</View>
-          <Text accessibilityRole="header" className="text-xl font-semibold text-ink">Bots</Text>
+          <View className="flex-row items-center gap-1"><Text numberOfLines={1} className="max-w-full shrink text-xs text-ink-secondary">{settings.spaceName || "Zakura"}</Text>{spaces.length > 1 && <ChevronDown size={13} color={colors["ink-secondary"]} />}</View>
         </Pressable>
         <Text accessibilityLiveRegion="polite" style={SR_ONLY}>{connectionLabel}</Text>
-        <View className="flex-row items-center gap-2">
+        <View className="flex-row items-center">
           <Pressable onPress={() => open("/groups")} className={circle} accessibilityRole="button" accessibilityLabel="Manage groups">
-            <FolderPlus size={19} color={ICON} />
+            <FolderPlus size={19} color={colors["ink-secondary"]} />
           </Pressable>
           <Pressable onPress={() => open("/bots")} className={circle} accessibilityRole="button" accessibilityLabel="Manage bots">
-            <Plus size={22} color={ICON} />
+            <View className="h-8 w-8 items-center justify-center rounded-full bg-ink"><Plus size={19} color={colors.app} /></View>
           </Pressable>
           {compact ? (
             <Pressable onPress={() => setSidebarOpen(false)} className={circle} accessibilityRole="button" accessibilityLabel="Close agent list">
-              <X size={20} color={ICON} />
+              <X size={20} color={colors["ink-secondary"]} />
             </Pressable>
           ) : null}
         </View>
       </View>
 
+      <Text accessibilityRole="header" className="px-5 pb-3 text-[32px] font-bold tracking-tight text-ink">Bots</Text>
       {spaceMenu ? <ScrollView className="mx-3 mb-2 max-h-48 shrink-0 rounded-xl bg-panel">{spaces.map(space => <Pressable key={space.id} accessibilityRole="button" accessibilityState={{ selected: space.id === settings.spaceId }} className="min-h-11 flex-row items-center justify-between px-4" onPress={async () => {
         try { await switchSpace(space); setSpaceMenu(false); setSpaceError(""); setQuery(""); }
         catch (cause) { setSpaceError(cause instanceof Error ? cause.message : String(cause)); }
-      }}><Text className="text-base text-ink">{space.name}</Text>{space.id === settings.spaceId && <Check size={16} color={ICON} />}</Pressable>)}</ScrollView> : null}
+      }}><Text className="text-base text-ink">{space.name}</Text>{space.id === settings.spaceId && <Check size={16} color={colors["ink-secondary"]} />}</Pressable>)}</ScrollView> : null}
       {!!spaceError && <Text accessibilityRole="alert" className="px-4 text-warning">{spaceError}</Text>}
       <ScrollView ref={listRef} className="sidebar-scroll min-h-0 flex-1" contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 12) }} keyboardShouldPersistTaps="handled"
         accessibilityLabel="Agent list" role={Platform.OS === "web" ? "region" : undefined}
@@ -176,15 +178,15 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
             taller layout viewport while a mobile keyboard covers the page. */}
         <View className={cn("sidebar-search bg-app px-4 pb-1", pinSearch && "sidebar-search-pinned")}
           onLayout={(event) => setSearchHeight(event.nativeEvent.layout.height)}>
-          <View className="min-h-11 flex-row items-center gap-2 rounded-full bg-panel pl-4">
-            <Search size={16} color="#8a8a8a" />
-            <TextInput ref={searchRef} value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor="#8a8a8a"
+          <View className="min-h-11 flex-row items-center gap-2 rounded-xl bg-panel pl-3">
+            <Search size={16} color={colors["ink-secondary"]} />
+            <TextInput ref={searchRef} value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={colors["ink-secondary"]}
               accessibilityLabel="Search agents" className="min-w-0 flex-1 py-3 text-[15px] text-ink"
               autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
             {query ? (
               <Pressable onPress={() => { setQuery(""); searchRef.current?.focus(); }} className="h-11 w-11 items-center justify-center rounded-full"
                 accessibilityRole="button" accessibilityLabel="Clear search">
-                <X size={16} color={ICON} />
+                <X size={16} color={colors["ink-secondary"]} />
               </Pressable>
             ) : <View className="w-4" />}
           </View>
@@ -194,7 +196,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
                 onPress={() => setUnreadOnly(onlyUnread)} accessibilityRole="button"
                 accessibilityLabel={onlyUnread ? `Unread conversations, ${unreadCount}` : `All conversations, ${boundAgents.length}`}
                 {...(Platform.OS === "web" ? { "aria-pressed": unreadOnly === onlyUnread } : { accessibilityState: { selected: unreadOnly === onlyUnread } })}
-                className="min-h-11 flex-row items-center gap-1.5 rounded-full px-3">
+                className="min-h-11 flex-row items-center gap-1.5 px-2">
                 <Text className={cn("text-[13px]", unreadOnly === onlyUnread ? "font-semibold text-ink" : "text-ink-secondary")}>
                   {onlyUnread ? "Unread" : "All"}
                 </Text>
@@ -225,7 +227,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
             {...(Platform.OS === "web" ? { "aria-expanded": !collapsed[section.id] } : { accessibilityState: { expanded: !collapsed[section.id] } })}
             className="min-h-11 flex-row items-center gap-1.5 px-3 pb-1 pt-4">
             <Text className="text-[16px] text-ink-secondary" numberOfLines={1}>{section.name}</Text>
-            {collapsed[section.id] ? <ChevronRight size={16} color="#8a8a8a" /> : <ChevronDown size={16} color="#8a8a8a" />}
+            {collapsed[section.id] ? <ChevronRight size={16} color={colors["ink-secondary"]} /> : <ChevronDown size={16} color={colors["ink-secondary"]} />}
           </Pressable> : null}
           {collapsed[section.id] ? null : section.agents.map((agent) => {
             const selected = selectedId === agent.id;
@@ -246,7 +248,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
                 accessibilityRole="button"
                 {...(Platform.OS === "web" ? { "aria-pressed": selected } : { accessibilityState: { selected } })}
                 accessibilityLabel={`${agent.name}${agent.unread ? ", unread" : ""}. ${STATUS_LABEL[status]}. ${subtitle}`}
-                className={cn("mb-0.5 flex-row items-center gap-3.5 rounded-2xl px-3 py-3", selected && !compact ? "bg-panel" : "active:bg-panel")}>
+                className={cn("mb-0.5 flex-row items-center gap-3 rounded-xl px-3 py-3", selected && !compact ? "bg-panel" : "active:bg-panel")}>
                 <View>
                   <BlobAvatar name={agent.name} size={48} {...avatarFields(agent)} />
                   {status !== "offline" ? <View className={cn("absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-app", STATUS_DOT[status])} /> : null}
@@ -262,7 +264,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
                       onRename={() => { setRenameDraft(agent.name); setRenamingId(agent.id); }} />}
                     {last ? <Text className="text-[12px] text-ink-secondary">{formatTime(last.createdAt)}</Text> : null}
                   </View>
-                  {subtitle ? <View className="mt-0.5 flex-row items-center justify-between gap-2">
+                  {subtitle ? <View className="mt-1 flex-row items-center justify-between gap-2">
                     <Text className={cn("min-w-0 flex-1 text-[14px]", draft ? "text-warning" : agent.unread ? "text-ink" : "text-ink-secondary")} numberOfLines={1}>{subtitle}</Text>
                     {agent.unread ? <View className="h-2 w-2 shrink-0 rounded-full bg-accent" /> : null}
                   </View> : null}
@@ -282,12 +284,12 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
             <Text accessibilityLiveRegion="polite" className="min-w-0 flex-1 text-[13px] leading-5 text-ink-secondary" numberOfLines={2}>{duplicateNotice}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Dismiss duplicate notice" onPress={() => setDuplicateNotice(null)}
               className="h-9 w-9 items-center justify-center rounded-full active:bg-raised/40">
-              <X size={15} color="#8a8a8a" />
+              <X size={15} color={colors["ink-secondary"]} />
             </Pressable>
           </View> : null}
         {hiddenBots.length > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={`Hidden bots, ${hiddenBots.length}`}
           onPress={() => setHiddenOpen(true)} className="min-h-11 flex-row items-center gap-2 rounded-xl px-1 active:bg-raised/40">
-          <EyeOff size={16} color="#8a8a8a" />
+          <EyeOff size={16} color={colors["ink-secondary"]} />
           <Text className="text-[13px] text-ink-secondary">Hidden bots ({hiddenBots.length})</Text>
         </Pressable> : null}
       </View> : null}
@@ -362,7 +364,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
               <Text accessibilityRole="header" className="text-[17px] text-ink">Hidden bots</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close hidden bots" onPress={() => setHiddenOpen(false)}
                 className="h-9 w-9 items-center justify-center rounded-full active:bg-raised/40">
-                <X size={18} color={ICON} />
+                <X size={18} color={colors["ink-secondary"]} />
               </Pressable>
             </View>
             {hiddenAgents.length === 0 ? <Text className="px-5 pb-5 pt-2 text-[14px] leading-5 text-ink-secondary">No hidden bots.</Text>
@@ -400,7 +402,7 @@ function MenuRow({ label, icon: Icon, selected, danger, onPress }: {
     className="min-h-11 flex-row items-center gap-3 px-3 active:bg-raised/40">
     {Icon ? <Icon size={17} color={danger ? "#ff5667" : "#8a8a8a"} /> : <View className="w-[17px]" />}
     <Text className={cn("min-w-0 flex-1 text-[15px]", danger ? "text-danger" : "text-ink")} numberOfLines={1}>{label}</Text>
-    {selected ? <Check size={16} color="#8a8a8a" /> : null}
+    {selected ? <Check size={16} color={colors["ink-secondary"]} /> : null}
   </Pressable>;
 }
 
