@@ -141,3 +141,22 @@ test("mobile inbox groups, search and conversation actions", async ({page}) => {
   await page.getByRole("button",{name:"Conversation actions"}).click();
   await expect(page.getByRole("button",{name:"Manage groups"})).toBeVisible();
 });
+
+test("Bot review sheet waits for a decision and displays the server result", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(() => localStorage.setItem("zakura-bot.settings.v1",JSON.stringify({zakuraBaseUrl:location.origin,authToken:"test-token",useMockChannel:false,theme:"dark"})));
+  await page.routeWebSocket("**/api/zakurabot/ws",socket => socket.onMessage(raw => {
+    if(JSON.parse(String(raw)).type==="hello") socket.send(JSON.stringify({type:"ready",protocol:1,agents:[{id:"one",name:"Scout",status:"idle"}]}));
+  }));
+  let status="pending";
+  await page.route("**/agents/one/reviews",route => route.fulfill({json:{reviews:[{id:"review",action:"发布更新",reason:"此操作会修改线上服务。",details:'{"target":"production"}',status,rememberable:true,remembered:false}]}}));
+  await page.route("**/agents/one/reviews/review",async route => {expect(route.request().postDataJSON()).toEqual({decision:"denied"});status="denied";await route.fulfill({json:{ok:true}});});
+  await page.goto("/");
+  await page.getByRole("button",{name:/^Scout[.,]/}).click();
+  await page.getByRole("button",{name:"Bot 需要你的批准"}).click();
+  await expect(page.getByText("此操作会修改线上服务。")).toBeVisible();
+  await page.screenshot({path:"test-results/bot-review-390.png"});
+  await page.getByRole("button",{name:"拒绝",exact:true}).click();
+  await expect(page.getByRole("button",{name:"允许",exact:true})).toHaveCount(0);
+  await expect(page.getByText("已拒绝 Bot 的请求",{exact:true}).last()).toBeVisible();
+});
