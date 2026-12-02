@@ -428,3 +428,11 @@ test("an unconfirmed or rejected send cannot clear typing before the first visib
   state = chatReducer(state, { type: "typing", agentId: "a", active: false });
   assert.equal(isAgentWorking(state, "a"), false);
 });
+
+test("delivery sequence orders AI replies across live delivery, backfill and replay", () => {
+  let state = initial();
+  const first = { ...reply("file-a", "a", "A", 101), deliverySeq: 41 };
+  const second = { ...reply("file-b", "a", "B", 100), deliverySeq: 42 };
+  for (const message of [second, first, second]) state = chatReducer(state, {type:"message", message});
+  assert.deepEqual(state.messagesByAgent.a.map(message => message.id), ["file-a","file-b"]);
+});
