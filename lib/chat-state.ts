@@ -154,8 +154,13 @@ function putMessage(state: ChatState, incoming: ChatMessage): ChatState {
   const message: ChatMessage = { ...previous, ...incoming, id: stableId,
     clientMessageId: previous?.clientMessageId ?? incoming.clientMessageId,
     serverId: incoming.id !== stableId ? incoming.id : previous?.serverId };
-  const updated = (previous ? list.map((item) => item.id === stableId ? message : item) : [...list, message])
+  const byTime = (previous ? list.map((item) => item.id === stableId ? message : item) : [...list, message])
     .sort((a, b) => a.createdAt - b.createdAt);
+  // Legacy and optimistic rows retain their timestamp positions. Persisted
+  // deliveries fill the remaining positions in server order, including backfill.
+  const deliveries = byTime.filter(item => item.deliverySeq !== undefined).sort((a,b) => a.deliverySeq! - b.deliverySeq!);
+  let nextDelivery = 0;
+  const updated = byTime.map(item => item.deliverySeq === undefined ? item : deliveries[nextDelivery++]!);
   const changed = !previous || (previous.streaming && !message.streaming) || ["text", "card", "interaction", "attachments", "actions"].some(
     (field) => JSON.stringify(previous[field as keyof ChatMessage]) !== JSON.stringify(message[field as keyof ChatMessage]),
   );

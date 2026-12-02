@@ -68,6 +68,7 @@ export interface InteractionAnswer {
 }
 
 export interface ChatMessage {
+  deliverySeq?: number;
   senderAgentId?: string;
   id: string;
   agentId: string;

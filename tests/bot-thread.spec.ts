@@ -95,6 +95,13 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   expect(await longText.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.route("**/api/zakurabot/agents/one/files/photo", route => route.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3LkAAAAASUVORK5CYII=","base64")}));
   emit({type:"chat_reply",agentId:"one",messageId:"bot:run:photo",createdAt:Date.now(),payload:{attachments:[{id:"photo",type:"image",name:"photo.png",mime:"image/png",url:"http://127.0.0.1:4173/api/zakurabot/agents/one/files/photo"}]}});
+  const photoMessage = page.getByTestId("message-bot:run:photo");
+  await expect(photoMessage.getByTestId("bubble-bot:run:photo")).toHaveCount(0);
+  emit({type:"chat_reply",agentId:"one",messageId:"bot:run:files",seq:200,createdAt:Date.now(),payload:{text:"交付文件",attachments:["second.pdf","first.pdf"].map(name=>({id:name,name,type:"file",mime:"application/pdf",url:`http://127.0.0.1:4173/api/zakurabot/agents/one/files/${name}`}))}});
+  const fileMessage = page.getByTestId("message-bot:run:files");
+  await expect(fileMessage.getByTestId("bubble-bot:run:files").locator('[data-testid^="attachment-"]')).toHaveCount(0);
+  await expect(fileMessage.locator('[data-testid^="attachment-"]').first()).toHaveAttribute("data-testid","attachment-second.pdf");
+  await expect(fileMessage.locator('[data-testid^="attachment-"]').nth(1)).toHaveAttribute("data-testid","attachment-first.pdf");
   const photo = page.getByRole("button",{name:"View photo.png full screen"});
   await photo.click();
   await page.getByRole("button",{name:"Close image"}).click();
