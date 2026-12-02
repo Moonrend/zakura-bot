@@ -120,7 +120,7 @@ test("mobile inbox groups, search and conversation actions", async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   await page.addInitScript(() => {
     const scope = JSON.stringify([location.origin.replace("http:","ws:")+"/api/zakurabot/ws","test-token"]);
-    localStorage.setItem("zakura-bot.settings.v1", JSON.stringify({zakuraBaseUrl:location.origin, authToken:"test-token",useMockChannel:false,theme:"dark"}));
+    localStorage.setItem("zakura-bot.settings.v1", JSON.stringify({zakuraBaseUrl:location.origin, authToken:"test-token",profileId:"test-token",useMockChannel:false,theme:"dark"}));
     localStorage.setItem(`zakura-bot.groups.v1.${encodeURIComponent(scope)}`, JSON.stringify({sections:[{id:"dev",name:"开发"}],assignments:{one:"dev",two:"dev"},pinned:[]}));
   });
   await page.routeWebSocket("**/api/zakurabot/ws", socket => socket.onMessage(raw => {
