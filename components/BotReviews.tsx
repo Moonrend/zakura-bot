@@ -5,7 +5,7 @@ import { X } from "lucide-react-native";
 import { useStore } from "@/lib/store";
 import { resolveTheme } from "@/lib/theme";
 
-type Review = { id: string; action: string; reason: string; details: string; status: string; rememberable: boolean; remembered: boolean; expiresAt?: string | null };
+type Review = { id: string; action: string; reason: string; details: string; detailLabel?: string; status: string; rememberable: boolean; remembered: boolean; expiresAt?: string | null };
 type Decision = "always" | "denied" | "approved" | "revoke";
 
 export function BotReviews({ agentId }: { agentId: string }) {
@@ -63,7 +63,7 @@ export function BotReviews({ agentId }: { agentId: string }) {
         <ScrollView contentContainerStyle={{paddingHorizontal:16,paddingTop:48,paddingBottom:24}}>
           <Text style={{color:selected.status==="approved" ? (dark ? "#67b97e" : "#267942") : ink,fontSize:22,marginHorizontal:18,marginBottom:22}}>{title(selected)}</Text>
           <View style={{backgroundColor:surface,borderRadius:16}}>{[["原因",selected.reason],["操作",selected.action]].map(([label,value],index) => <View key={label} style={{padding:18,borderTopWidth:index ? 0.5 : 0,borderColor:dark ? "#383838" : "#ddd"}}><Text style={{color:ink,fontSize:17}}>{label}</Text><Text selectable style={{color:secondary,fontSize:17,lineHeight:23,marginTop:8}}>{value}</Text></View>)}</View>
-          <Text style={{color:secondary,marginHorizontal:18,marginTop:28,marginBottom:8}}>详情</Text>
+          <Text style={{color:secondary,marginHorizontal:18,marginTop:28,marginBottom:8}}>{selected.detailLabel || "详情"}</Text>
           <Text selectable style={{backgroundColor:surface,color:secondary,borderRadius:16,padding:18,fontFamily:Platform.OS==="ios" ? "Menlo" : "monospace",fontSize:14,lineHeight:19}}>{selected.details}</Text>
         </ScrollView>
         <View className="gap-3 px-[18px]">{!!error && <Text accessibilityRole="alert" style={{color:ink}}>{error}</Text>}
