@@ -1,3 +1,4 @@
+import type { ToolMood } from "./agent-mood";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform } from "react-native";
 import {
@@ -31,6 +32,7 @@ type StoreValue = {
   draftsByAgent: Record<string, string>;
   reactionsByAgent: Record<string, Record<string, Record<string, string>>>;
   unreadWindowByAgent: Record<string, UnreadWindow>;
+  activity: Record<string, ToolMood | undefined>;
   executing: Record<string, boolean>;
   typing: Record<string, boolean>;
   interrupting: Record<string, boolean>;
@@ -782,6 +784,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     agents: state.agents, selectedId: state.selectedId, messagesByAgent: state.messagesByAgent,
     draftsByAgent: state.draftsByAgent, reactionsByAgent: state.reactionsByAgent,
     unreadWindowByAgent: state.unreadWindowByAgent,
+    activity: state.activity,
     executing: state.executing,
     typing: Object.fromEntries(state.agents.map((agent) => [agent.id, isAgentWorking(state, agent.id)])),
     interrupting: state.interrupting, connection: state.connection,
