@@ -398,9 +398,11 @@ function MenuRow({ label, icon: Icon, selected, danger, onPress }: {
   danger?: boolean;
   onPress: () => void;
 }) {
+  const { settings } = useStore();
+  const colors = themeColors(resolveTheme(settings.theme, useColorScheme()));
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     className="min-h-11 flex-row items-center gap-3 px-3 active:bg-raised/40">
-    {Icon ? <Icon size={17} color={danger ? "#ff5667" : "#8a8a8a"} /> : <View className="w-[17px]" />}
+    {Icon ? <Icon size={17} color={danger ? colors.danger : colors["ink-secondary"]} /> : <View className="w-[17px]" />}
     <Text className={cn("min-w-0 flex-1 text-[15px]", danger ? "text-danger" : "text-ink")} numberOfLines={1}>{label}</Text>
     {selected ? <Check size={16} color={colors["ink-secondary"]} /> : null}
   </Pressable>;
