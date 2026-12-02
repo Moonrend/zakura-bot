@@ -1,4 +1,5 @@
 /** Zakurabot v1 wire contract plus optional streaming/turn-ended extensions. */
+import { toolMoods } from "../agent-mood";
 import type { Agent, ChatMessage, MessageAttachment, MessageCard, MessageInteraction, MessageLink } from "../types";
 import { MAX_MESSAGE_LENGTH, type ChannelEvent } from "./types";
 
@@ -359,7 +360,7 @@ function decodeFrame(frame: RecordValue): ServerFrame | null {
       return { type: "message_done", agentId: frame.agentId, messageId: frame.messageId, interrupted: frame.interrupted };
     case "typing":
       requireValid(id(frame.agentId) && typeof frame.active === "boolean");
-      return { type: "typing", agentId: frame.agentId, active: frame.active, ...(frame.executing === true ? { executing: true } : {}) };
+      return { type: "typing", agentId: frame.agentId, active: frame.active, ...(oneOf(frame.activity, toolMoods) ? {activity: frame.activity} : {}), ...(frame.executing === true ? { executing: true } : {}) };
     case "reaction":
       requireValid(id(frame.messageId) && id(frame.userId) && oneOf(frame.op, ["add", "remove"]) && timestamp(frame.at));
       // Reactions are user content: 1–16 code points, like the REST body.

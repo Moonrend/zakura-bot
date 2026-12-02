@@ -10,6 +10,8 @@ import { MAX_MESSAGE_LENGTH } from "@/lib/channel";
 import { resolveTheme, themeColors } from "@/lib/theme";
 import { avatarFields } from "@/lib/avatar";
 import { projectReactionPills } from "@/lib/reactions";
+import { AgentCharacter } from "./agent-character";
+import type { AgentMood } from "@/lib/agent-mood";
 import { BlobAvatar } from "./BlobAvatar";
 import { ReactionPicker, ReactionPills } from "./MessageBubble";
 import { BubbleEntrance } from "./BubbleEntrance";
@@ -118,16 +120,20 @@ export function BotThread({ id }: { id: string }) {
     try { cursor.current = (await store.loadHistory(id, cursor.current)).nextBefore; } catch { /* Retry on the next scroll. */ }
     finally { loading.current = false; }
   }
+  const mood: AgentMood = agent?.status === "offline" ? "sleeping" : approvals.some(m => m.interaction?.status === "pending") ? "listening"
+    : files.some(file => file.status === "uploading") ? "uploading" : history.some(m => m.pending) ? "sending"
+    : busy ? store.activity[id] ?? (executing ? "working" : "thinking") : "idle";
+  const headerAvatar = agent && (agent.avatarUrl && mood === "idle" ? <BlobAvatar size={compact ? 25 : 28} name={agent.name} {...avatarFields(agent)} /> : <AgentCharacter size={compact ? 25 : 28} dark={scheme === "dark"} reduced={reduced} mood={mood}/>);
   const attachmentButton = <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised active:bg-raised" onPress={chooseAttachment}><Plus size={20} color={controlInk}/></Pressable>;
   return <KeyboardAvoidingView className="flex-1 bg-app" onLayout={event => setThreadWidth(event.nativeEvent.layout.width)} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ backgroundColor: compact && scheme === "dark" ? "#141414" : colors.app, paddingTop: insets.top, paddingBottom: Math.max(8, insets.bottom) }} onTouchStart={e => {edge.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };}} onTouchEnd={e => {if(edge.current.x < 32 && e.nativeEvent.pageX - edge.current.x > 70 && Math.abs(e.nativeEvent.pageY - edge.current.y) < 40)store.setSidebarOpen(true);}}>
     {compact ? <View pointerEvents="box-none" style={{top:insets.top+8}} className="absolute inset-x-0 z-10 flex-row items-center gap-2 px-[18px]">
       <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} className="h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised"><ChevronLeft size={23} color={controlInk}/></Pressable>
-      {agent && <Pressable accessibilityRole="button" accessibilityLabel={`Contact details for ${agent.name}`} onPress={() => router.push({pathname:"/agent-info",params:{agentId:id}})} className="min-h-11 min-w-0 shrink flex-row items-center gap-2 rounded-full border border-hairline bg-raised px-3"><BlobAvatar size={25} face name={agent.name} {...avatarFields(agent)} /><Text numberOfLines={1} className="shrink text-[16px] text-ink">{agent.name}</Text></Pressable>}
+      {agent && <Pressable accessibilityRole="button" accessibilityLabel={`Contact details for ${agent.name}`} onPress={() => router.push({pathname:"/agent-info",params:{agentId:id}})} className="min-h-11 min-w-0 shrink flex-row items-center gap-2 rounded-full border border-hairline bg-raised px-3">{headerAvatar}<Text numberOfLines={1} className="shrink text-[16px] text-ink">{agent.name}</Text></Pressable>}
       {agent?.capabilities?.desktop && <Pressable accessibilityRole="button" accessibilityLabel="Open Bot computer" onPress={() => router.push({pathname:"/desktop",params:{agentId:id}})} className="ml-auto h-11 w-11 items-center justify-center rounded-full border border-hairline bg-raised"><Monitor size={20} color={controlInk}/></Pressable>}
     </View> : <View className="min-h-[51px] flex-row items-center gap-2 border-b border-hairline px-4">
       {compact && <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} className="h-11 w-11 items-center justify-center rounded-lg active:bg-panel"><ChevronLeft color={controlInk} size={20}/></Pressable>}
       {agent && <Pressable accessibilityRole="button" accessibilityLabel={`Contact details for ${agent.name}`} onPress={() => router.push({ pathname: "/agent-info", params: { agentId: id } })} className="min-h-11 min-w-0 shrink flex-row items-center gap-[9px] rounded-lg px-[7px] active:bg-panel">
-        <BlobAvatar size={28} name={agent.name} {...avatarFields(agent)} />
+        {headerAvatar}
         <Text numberOfLines={1} className="shrink text-[14px] font-semibold text-ink">{agent.name}</Text>
         <ChevronRight size={13} color={controlInk} />
       </Pressable>}
