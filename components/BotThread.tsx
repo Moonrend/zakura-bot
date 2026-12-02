@@ -122,6 +122,7 @@ export function BotThread({ id }: { id: string }) {
       const before = rows[index + 1];
       const startsPeriod = !before || item.createdAt - before.createdAt > 60 * 60 * 1000 || new Date(item.createdAt).toDateString() !== new Date(before.createdAt).toDateString();
       const grouped = !startsPeriod && before?.role === item.role && before.senderAgentId === item.senderAgentId;
+      const showText = !!item.text && !(mine && item.attachments?.length && item.text === `📎 ${item.attachments.map(file => file.name ?? "File").join(", ")}`);
       const key = item.serverId ?? item.id;
       const reactions = store.reactionsByAgent[id]?.[key];
       const pills = projectReactionPills(reactions, store.currentUserId);
@@ -130,11 +131,11 @@ export function BotThread({ id }: { id: string }) {
         {!mine && (agent?.description === "Bot group" || (item.senderAgentId && item.senderAgentId !== id)) && <View testID={`sender-avatar-${item.id}`}><BlobAvatar size={24} name={sender?.name ?? "Bot"} {...(sender ? avatarFields(sender) : {color:"#555555"})} /></View>}
         <View style={{ maxWidth: threadWidth ? (compact ? (threadWidth - 32) * 0.88 : Math.max(1, Math.min(640, (threadWidth - 32) * 0.88, threadWidth - 114))) : "80%" }} className="min-w-0 shrink">
           {!mine && !grouped && agent?.description === "Bot group" && sender && <Text numberOfLines={1} className="mb-1 ml-3 text-xs font-medium text-ink-secondary">{sender.name}</Text>}
-          <BubblePress testID={`bubble-${item.id}`} delayLongPress={350} openActions={y => { if (!item.pending && !item.queued && !item.failed) {setAnchorY(y);setActionId(key);} }} className={`relative rounded-[18px] px-3 py-2 ${mine ? (compact ? "bg-[#595959]" : "bg-[#0874d3]") : "bg-bubble-user"}`} style={compact && !mine && scheme === "dark" ? {backgroundColor:"#212121"} : undefined}>
+          {showText && <BubblePress testID={`bubble-${item.id}`} delayLongPress={350} openActions={y => { if (!item.pending && !item.queued && !item.failed) {setAnchorY(y);setActionId(key);} }} className={`relative rounded-[18px] px-3 py-2 ${mine ? (compact ? "bg-[#595959]" : "bg-[#0874d3]") : "bg-bubble-user"}`} style={compact && !mine && scheme === "dark" ? {backgroundColor:"#212121"} : undefined}>
             {!!item.text && <Text selectable={false} testID="bot-message-text" textBreakStrategy="simple" lineBreakStrategyIOS="standard" className={`${compact ? "text-[17px] leading-[23px]" : "text-[13px] leading-[20px]"} ${mine ? "text-white" : "text-ink"}`}>{item.text}</Text>}
-            {item.attachments?.map((file,i) => <AttachmentCard key={file.id || i} file={file} agentId={id} />)}
-            {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
-          </BubblePress>
+          </BubblePress>}
+          {item.attachments?.map((file,index) => <View key={`${file.id || file.url}:${index}`} className={`mt-1 max-w-full ${mine ? "self-end" : "self-start"}`}><AttachmentCard file={file} agentId={id}/></View>)}
+          {item.failed && <Text className="text-xs text-danger">发送失败</Text>}
           {!!pills.length && <ReactionPills testID={`reaction-pills-${item.id}`} pills={pills} onToggle={react} />}
 
         </View>

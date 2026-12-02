@@ -47,7 +47,7 @@ export function AttachmentCard({ file, agentId, onFocusLost }: { file: MessageAt
     {error && <Text accessibilityRole="alert" className="p-2 text-danger">{error}</Text>}
     <MediaViewer visible={viewerOpen} uri={preview} alt={file.name} onClose={() => setViewerOpen(false)}/>
   </View>;
-  return <View testID={`attachment-${file.id}`} className="min-w-0 max-w-full gap-2 rounded-xl border border-hairline bg-inset p-3">
+  return <View testID={`attachment-${file.id}`} className="w-60 min-w-0 max-w-full gap-2 rounded-2xl border border-hairline bg-inset p-3">
     <View className="flex-row items-center gap-2"><Paperclip size={18} color="#b8b8b8" /><Text className="min-w-0 flex-1 text-[13px] font-semibold text-ink" numberOfLines={2}>{file.name ?? "Attachment"}</Text></View>
     <Text className="text-[11px] text-ink-secondary">{[file.size ? formatFileSize(file.size) : null, file.mime].filter(Boolean).join(" · ")}</Text>
     <View className="flex-row flex-wrap gap-3">

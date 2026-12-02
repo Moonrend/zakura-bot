@@ -627,7 +627,7 @@ export class LiveZakuraChannelClient implements ZakuraChannelClient {
     for (const item of page.items ?? []) {
       try {
         const frame = decodeServerFrame(JSON.stringify(item.frame));
-        if (frame?.type === "message" || frame?.type === "chat_reply") messages.push(frame.message);
+        if (frame?.type === "message" || frame?.type === "chat_reply") messages.push(Number.isSafeInteger(item.seq) && item.seq > 0 ? {...frame.message,deliverySeq:item.seq} : frame.message);
       } catch {
         // One unreadable stored frame must not discard the rest of the page.
       }

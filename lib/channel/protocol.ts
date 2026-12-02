@@ -309,6 +309,7 @@ function decodeFrame(frame: RecordValue): ServerFrame | null {
       requireValid(payload.kind === undefined || oneOf(payload.kind, ["markdown", "raw", "card"]));
       requireValid(payload.reply_to === undefined || id(payload.reply_to));
       const message: ChatMessage = {
+        ...(typeof frame.seq === "number" && Number.isSafeInteger(frame.seq) && frame.seq > 0 ? {deliverySeq:frame.seq} : {}),
         id: frame.messageId, agentId: frame.agentId, createdAt: frame.createdAt,
         role: "assistant", kind: "text", text: payload.text,
         ...(id(payload.senderAgentId) ? { senderAgentId: payload.senderAgentId } : {}),
@@ -332,6 +333,7 @@ function decodeFrame(frame: RecordValue): ServerFrame | null {
       const files = m.role === "user" ? attachments(m.attachments) : undefined;
       requireValid(m.role !== "user" || ((m.text.trim().length > 0 || files?.length) && m.text.length <= MAX_MESSAGE_LENGTH));
       return { type: "message", message: {
+        ...(typeof frame.seq === "number" && Number.isSafeInteger(frame.seq) && frame.seq > 0 ? {deliverySeq:frame.seq} : {}),
         id: m.id, agentId: m.agentId, role: m.role, kind: m.kind, text: m.text, createdAt: m.createdAt,
         // A system notice cannot claim a user receipt's quote/correlation alias.
         clientMessageId: m.role === "user" ? m.clientMessageId as string | undefined : undefined, pending: false, failed: false,
