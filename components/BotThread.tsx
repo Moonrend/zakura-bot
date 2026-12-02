@@ -14,6 +14,7 @@ import { BlobAvatar } from "./BlobAvatar";
 import { ReactionPicker, ReactionPills } from "./MessageBubble";
 import { TypingBubble } from "./TypingBubble";
 import { copyText } from "@/lib/clipboard";
+import { BotReviews } from "./BotReviews";
 import { AttachmentTray } from "./AttachmentTray";
 import { InteractionCard } from "./InteractionCard";
 import { AttachmentCard } from "./AttachmentCard";
@@ -151,6 +152,7 @@ export function BotThread({ id }: { id: string }) {
       </View>
     </Modal>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
+    {agent && !store.settings.useMockChannel && <BotReviews key={`${store.settings.profileId}:${store.settings.zakuraBaseUrl}:${id}`} agentId={id} />}
     {approvals.length > 0 && <ScrollView horizontal className="max-h-12" keyboardShouldPersistTaps="handled">{approvals.map(message => <Pressable key={message.id} onPress={() => setApprovalId(message.id)} accessibilityRole="button" className="mx-4 min-h-11 justify-center"><Text className="text-sm text-accent">{message.interaction?.status === "pending" ? "Bot 需要你的批准" : message.interaction?.title}</Text></Pressable>)}</ScrollView>}
     <Modal visible={!!approval?.interaction} onRequestClose={() => setApprovalId(null)} animationType={reduced ? "none" : "slide"}>
       <View className="flex-1 bg-app px-4" style={{paddingTop:insets.top+8,paddingBottom:insets.bottom}}>
