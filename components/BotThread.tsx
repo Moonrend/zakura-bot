@@ -67,6 +67,7 @@ export function BotThread({ id }: { id: string }) {
   const selected = actionId ? rows.find(message => (message.serverId ?? message.id) === actionId) : undefined;
   const excerpt = selected?.text || selected?.attachments?.map(file => file.name).join(", ") || "";
   const busy = store.typing[id];
+  const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const working = Boolean(busy || history.some(m => m.pending));
   const mountedAt = useRef(Date.now());
   const previous = useRef<{ newest?: string; waiting: boolean; answered: boolean } | null>(null);
@@ -77,11 +78,10 @@ export function BotThread({ id }: { id: string }) {
     const arrivals = prior ? (anchor >= 0 ? rows.slice(0, anchor) : rows.filter(row => row.createdAt >= mountedAt.current)) : [];
     const firstReply = arrivals.slice().reverse().find(row => row.role === "assistant");
     const answered = working && Boolean(firstReply || prior?.answered);
-    const waiting = working && !answered;
+    const waiting = working && (executing || !answered);
     return { newest, answered, waiting, arrivals: new Set(arrivals.map(row => row.id)), handoff: prior?.waiting ? firstReply?.id : undefined, until: Date.now() + 500 };
-  }, [rows, working]);
+  }, [rows, working, executing]);
   useLayoutEffect(() => { previous.current = transition; }, [transition]);
-  const executing = store.executing[id] || history.some(m => m.tool && m.tool.ok === undefined && !m.tool.interrupted);
   const sending = useRef(false);
   const loading = useRef(false);
   const cursor = useRef<number | null | undefined>(undefined);
