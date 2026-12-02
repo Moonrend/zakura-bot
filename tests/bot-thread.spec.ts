@@ -47,6 +47,18 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   const longText = page.getByTestId("bubble-bot:run:link").getByTestId("bot-message-text");
   expect(await longText.textContent()).toBe(`资料链接\n${link}`);
   expect(await longText.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.route("**/api/zakurabot/agents/one/files/photo", route => route.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3LkAAAAASUVORK5CYII=","base64")}));
+  emit({type:"chat_reply",agentId:"one",messageId:"bot:run:photo",createdAt:Date.now(),payload:{attachments:[{id:"photo",type:"image",name:"photo.png",mime:"image/png",url:"http://127.0.0.1:4173/api/zakurabot/agents/one/files/photo"}]}});
+  const photo = page.getByRole("button",{name:"View photo.png full screen"});
+  await photo.click();
+  await page.getByRole("button",{name:"Close image"}).click();
+  emit({type:"message",message:{id:"after-photo",agentId:"one",role:"user",kind:"text",text:"OK",createdAt:Date.now()}});
+  const followingBubble = page.getByTestId("bubble-after-photo");
+  await expect(followingBubble).toBeVisible();
+  const afterBounds = await followingBubble.boundingBox();
+  expect(afterBounds!.width).toBeLessThan(80);
+  expect(390 - afterBounds!.x - afterBounds!.width).toBeLessThan(24);
+  await shortText.scrollIntoViewIfNeeded();
   expect(await shortText.evaluate(el => getComputedStyle(el).userSelect)).toBe("none");
   const bounds = await shortText.boundingBox();
   await page.mouse.move(bounds!.x + 6, bounds!.y + 6);
