@@ -7,6 +7,7 @@ type Props = {
   color: string;
   name: string;
   size?: number;
+  face?: boolean;
   shape?: string | null;
   url?: string | null;
 };
@@ -32,7 +33,7 @@ function Silhouette({ shape, color }: { shape: string; color: string }) {
 }
 
 /** Avatar: an image when set, otherwise a shaped color swatch behind the agent's initial. */
-export function BlobAvatar({ color, name, size = 40, shape, url }: Props) {
+export function BlobAvatar({ color, name, size = 40, shape, url, face }: Props) {
   const initial = (name.trim()[0] ?? "?").toUpperCase();
   const shapeId = avatarShapeId(shape);
   if (url) {
@@ -60,13 +61,14 @@ export function BlobAvatar({ color, name, size = 40, shape, url }: Props) {
     >
       <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: "absolute" }}>
         <Silhouette shape={shapeId} color={color} />
+        {face && <Path d="M57 24l5 10 M77 22l4 10" stroke="#151515" strokeWidth={7} strokeLinecap="round" />}
       </Svg>
-      <Text
+      {!face && <Text
         className="font-semibold text-ink"
         style={{ fontSize: Math.max(12, size * 0.4) }}
       >
         {initial}
-      </Text>
+      </Text>}
     </View>
   );
 }

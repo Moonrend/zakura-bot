@@ -73,16 +73,16 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   await page.setViewportSize({width: 390, height: 844});
   await expect(page.getByRole("button", {name:"Open settings"})).toBeInViewport();
   const rosterRow = await page.getByRole("button", {name: /^Scout[.,]/}).boundingBox();
-  expect(rosterRow?.height).toBe(58);
+  expect(rosterRow?.height).toBe(80);
   await page.screenshot({path: "test-results/bot-inbox-390.png"});
   await page.getByRole("button", { name: /^Scout[.,]/ }).click();
   const contact = page.getByRole("button", {name:"Contact details for Scout"});
   const header = await contact.locator("..").boundingBox();
-  expect(header?.height).toBe(51);
+  expect(header?.height).toBe(44);
   const editor = await page.getByRole("textbox", {name:"Message Scout", exact:true}).boundingBox();
   const attachment = await page.getByRole("button", {name:"Add attachments"}).boundingBox();
-  expect(editor!.height).toBeGreaterThanOrEqual(48);
-  expect(attachment!.y).toBeGreaterThanOrEqual(editor!.y + editor!.height - 1);
+  expect(editor!.height).toBeGreaterThanOrEqual(44);
+  expect(attachment!.x + attachment!.width).toBeLessThan(editor!.x);
   const short = "收到，我来处理。";
   const link = "https://example.test/" + "attachment".repeat(10);
   reply("bot:run:short", short);
@@ -113,4 +113,31 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   await page.getByRole("button",{name:"回复",exact:true}).click();
   await expect(page.getByRole("textbox",{name:"Message Scout",exact:true})).toHaveValue(`> ${short}\n\n`);
   await page.screenshot({path: "test-results/bot-conversation-390.png"});
+});
+
+
+test("mobile inbox groups, search and conversation actions", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(() => {
+    const scope = JSON.stringify([location.origin.replace("http:","ws:")+"/api/zakurabot/ws","test-token"]);
+    localStorage.setItem("zakura-bot.settings.v1", JSON.stringify({zakuraBaseUrl:location.origin, authToken:"test-token",useMockChannel:false,theme:"dark"}));
+    localStorage.setItem(`zakura-bot.groups.v1.${encodeURIComponent(scope)}`, JSON.stringify({sections:[{id:"dev",name:"开发"}],assignments:{one:"dev",two:"dev"},pinned:[]}));
+  });
+  await page.routeWebSocket("**/api/zakurabot/ws", socket => socket.onMessage(raw => {
+    if (JSON.parse(String(raw)).type === "hello") socket.send(JSON.stringify({type:"ready",protocol:1,agents:[
+      {id:"one",name:"Zakura 生产端",status:"idle",avatarColor:"#ffab00",preview:"可以，而且已经能跑网页了。"},
+      {id:"two",name:"newapi开发喵",status:"offline",preview:"容器自动更新已加上。"},
+      {id:"three",name:"幕僚长",status:"offline",avatarShape:"hexagon",avatarColor:"#ff6900"},
+    ]}));
+  }));
+  await page.goto("/");
+  await expect(page.getByText("开发",{exact:true})).toBeVisible();
+  await expect(page.getByText("Unassigned",{exact:true})).toBeVisible();
+  await expect(page.getByRole("textbox",{name:"Search agents"})).toHaveCount(0);
+  await page.screenshot({path:"test-results/bot-grouped-inbox-390.png"});
+  await page.getByRole("button",{name:"Search conversations"}).click();
+  await page.getByRole("textbox",{name:"Search agents"}).fill("幕僚");
+  await expect(page.getByRole("button",{name:/^Zakura 生产端[.,]/})).toHaveCount(0);
+  await page.getByRole("button",{name:"Conversation actions"}).click();
+  await expect(page.getByRole("button",{name:"Manage groups"})).toBeVisible();
 });
