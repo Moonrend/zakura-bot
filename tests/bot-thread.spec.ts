@@ -60,8 +60,7 @@ test("bot conversation displays deliveries and generic run state", async ({ page
   expect(390 - afterBounds!.x - afterBounds!.width).toBeLessThan(24);
   await shortText.scrollIntoViewIfNeeded();
   expect(await shortText.evaluate(el => getComputedStyle(el).userSelect)).toBe("none");
-  const bounds = await shortText.boundingBox();
-  await page.mouse.move(bounds!.x + 6, bounds!.y + 6);
+  await shortText.hover();
   await page.mouse.down();
   try { await expect(page.getByRole("button", {name:"复制",exact:true})).toBeVisible(); }
   finally { await page.mouse.up(); }
