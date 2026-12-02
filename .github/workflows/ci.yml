@@ -91,7 +91,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: bot-conversation-390
-          path: test-results/bot-conversation-390.png
+          path: test-results/bot-*-390.png
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

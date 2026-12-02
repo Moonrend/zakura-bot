@@ -43,7 +43,6 @@ export function BotThread({ id }: { id: string }) {
   const [headerHeight, setHeaderHeight] = useState(88);
   const scheme = resolveTheme(store.settings.theme, useColorScheme());
   const colors = themeColors(scheme);
-  const controlSurface = { backgroundColor: colors.panel, borderColor: colors.hairline };
   const [threadWidth, setThreadWidth] = useState(0);
   const {width,height} = useWindowDimensions();
   const compact = width < 768;
@@ -98,10 +97,10 @@ export function BotThread({ id }: { id: string }) {
   }
   return <KeyboardAvoidingView className="flex-1 bg-app" onLayout={event => setThreadWidth(event.nativeEvent.layout.width)} behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ paddingTop: insets.top, paddingBottom: Math.max(8, insets.bottom) }} onTouchStart={e => {edge.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };}} onTouchEnd={e => {if(edge.current.x < 32 && e.nativeEvent.pageX - edge.current.x > 70 && Math.abs(e.nativeEvent.pageY - edge.current.y) < 40)store.setSidebarOpen(true);}}>
     <View pointerEvents="box-none" onLayout={event => setHeaderHeight(event.nativeEvent.layout.height)} style={{ top: insets.top }} className="absolute inset-x-0 z-10 items-center px-16 pb-2 pt-2">
-      {compact && <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} style={controlSurface} className="absolute left-4 top-3 h-11 w-11 items-center justify-center rounded-full border border-hairline bg-panel"><ChevronLeft color={colors.ink} size={23}/></Pressable>}
+      {compact && <Pressable accessibilityRole="button" accessibilityLabel="Open agent list" onPress={() => store.setSidebarOpen(true)} className="absolute left-3 top-3 h-11 w-11 items-center justify-center rounded-full bg-app active:bg-panel"><ChevronLeft color={colors.ink} size={23}/></Pressable>}
       {agent && <Pressable accessibilityRole="button" accessibilityLabel={`Contact details for ${agent.name}`} onPress={() => router.push({ pathname: "/agent-info", params: { agentId: id } })} className="max-w-full items-center">
         <View className="z-10 overflow-hidden rounded-full bg-panel"><BlobAvatar size={52} name={agent.name} {...avatarFields(agent)} /></View>
-        <View className="-mt-1 max-w-full flex-row items-center gap-1 rounded-full border border-hairline bg-panel px-3 pb-1 pt-1.5"><Text numberOfLines={1} className="shrink text-[15px] font-semibold text-ink">{agent.name}</Text><ChevronRight size={13} color="#99999f" /></View>
+        <View className="-mt-1 max-w-full flex-row items-center gap-1 rounded-full bg-panel px-3 pb-1 pt-1.5"><Text numberOfLines={1} className="shrink text-[15px] font-semibold text-ink">{agent.name}</Text><ChevronRight size={13} color="#99999f" /></View>
       </Pressable>}
     </View>
     <FlatList ListHeaderComponent={busy || history.some(m => m.pending) ? <TypingBubble label={executing ? "正在执行…" : "正在思考…"}/> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: headerHeight + 8 }} renderItem={({ item, index }) => {
@@ -144,12 +143,10 @@ export function BotThread({ id }: { id: string }) {
     </Modal>}
     {error ? <Text accessibilityRole="alert" className="px-4 text-xs text-danger">{error}</Text> : null}
     {files.map(f => <Pressable key={f.id} accessibilityRole="button" testID={`draft-attachment-${f.id}`} accessibilityLabel={`Remove attachment ${f.source.name}`} onPress={() => store.clearAttachments(id,[f.id])}><Text className="px-4 text-xs text-ink-secondary">{f.source.name} {f.status === "failed" ? f.error || "上传失败" : f.status === "uploading" ? "…" : ""} ×</Text></Pressable>)}
-    <View className="mx-3 flex-row items-end gap-2 pt-1">
-      <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} style={controlSurface} className="h-11 w-11 items-center justify-center rounded-full border" onPress={chooseAttachment}><Plus size={20} color={colors.ink}/></Pressable>
-      <View className="min-w-0 flex-1 flex-row items-end rounded-[23px] border border-hairline bg-panel pl-4">
-      <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor="#8f8f8f" className="max-h-32 min-h-11 flex-1 py-2.5 text-[17px] text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
+    <View className="mx-3 mt-1 flex-row items-end rounded-[24px] border border-hairline bg-panel px-1 py-0.5">
+      <Pressable accessibilityRole="button" accessibilityLabel="Add attachments" disabled={!agent || store.settings.useMockChannel} className="h-11 w-11 items-center justify-center rounded-full active:bg-panel" onPress={chooseAttachment}><Plus size={20} color={colors.ink}/></Pressable>
+      <TextInput ref={editor} value={text} onChangeText={v=>store.setDraft(id,v)} multiline maxLength={MAX_MESSAGE_LENGTH} placeholder="消息" accessibilityLabel={agent ? `Message ${agent.name}` : "消息"} placeholderTextColor={colors["ink-secondary"]} className="max-h-32 min-h-11 flex-1 py-2.5 text-[17px] text-ink" onKeyPress={e=>{const k=e.nativeEvent as {key:string;shiftKey?:boolean;isComposing?:boolean;repeat?:boolean;keyCode?:number};if(Platform.OS==="web" && k.key==="Enter" && !k.shiftKey && !k.isComposing && k.keyCode!==229){e.preventDefault();if (!k.repeat) void submit();}}}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={!enabled} onPress={submit} className="h-11 w-11 items-center justify-center"><View className={`h-8 w-8 items-center justify-center rounded-full ${enabled ? "bg-[#0879df]" : "bg-raised"}`}><ArrowUp size={21} strokeWidth={3} color={enabled ? "#ffffff" : "#99999f"}/></View></Pressable>
-      </View>
     </View>
   </KeyboardAvoidingView>;
 }
