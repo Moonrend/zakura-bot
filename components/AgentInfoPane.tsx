@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Trash2, X } from "lucide-react-native";
+import { botMood, moodLabel } from "@/lib/agent-mood";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
 import { BlobAvatar } from "./BlobAvatar";
@@ -168,8 +169,9 @@ function AvatarEditor({ agent, editable, commit }: {
   </>;
 }
 
-export function AgentInfoPane({ agentId, onClose }: { agentId?: string; onClose: () => void }) {
-  const { agents, selectedId, canManage, settings, updateAgent, deleteAgent } = useStore();
+export function AgentInfoPane({ agentId, onClose, botPresence }: { agentId?: string; botPresence?: boolean; onClose: () => void }) {
+  const store = useStore();
+  const { agents, selectedId, canManage, settings, updateAgent, deleteAgent } = store;
   const agent = agents.find((row) => row.id === (agentId ?? selectedId));
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -216,6 +218,7 @@ export function AgentInfoPane({ agentId, onClose }: { agentId?: string; onClose:
             <Text className="text-[12px] text-ink-secondary">Name</Text>
             <EditableText value={agent.name} placeholder="Agent name" accessibilityLabel="Edit agent name"
               required editable={canManage} onCommit={commitField("name")} />
+            {botPresence && <Text className="text-xs text-ink-secondary">{moodLabel[botMood(store,agent)]}</Text>}
           </View>
         </View>
         <View className="mx-4 border-b border-hairline py-3">

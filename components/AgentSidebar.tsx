@@ -4,6 +4,9 @@ import { Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, Circle, Copy
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Field } from "./ui/Field";
+import { botMood, moodLabel } from "@/lib/agent-mood";
+import { AgentCharacter } from "./agent-character";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { BlobAvatar } from "./BlobAvatar";
 import { formatTime, useStore } from "@/lib/store";
 import { cn } from "@/lib/cn";
@@ -28,12 +31,15 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
   unreadOnly: boolean;
   setUnreadOnly: (unreadOnly: boolean) => void;
 }) {
+  const store = useStore();
+  const reduced = useReducedMotion();
   const { agents, selectedId, selectAgent, messagesByAgent, draftsByAgent, typing, connection, transportLabel, setSidebarOpen, groups,
-    profiles, settings, spaces, switchSpace, updateGroups, hiddenBots, setAgentHidden, setAgentUnread, canManage, updateAgent, deleteAgent, duplicateAgent } = useStore();
+    profiles, settings, spaces, switchSpace, updateGroups, hiddenBots, setAgentHidden, setAgentUnread, canManage, updateAgent, deleteAgent, duplicateAgent } = store;
   const router = useRouter();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const colors = themeColors(resolveTheme(settings.theme, useColorScheme()));
+  const scheme = resolveTheme(settings.theme, useColorScheme());
+  const colors = themeColors(scheme);
   const compact = width < 768;
   const [searchOpen, setSearchOpen] = useState(Boolean(query || unreadOnly));
   const [addOpen, setAddOpen] = useState(false);
@@ -232,8 +238,10 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
             const messages = messagesByAgent[agent.id] ?? [];
             const last = [...messages].reverse().find((message) => message.kind === "text");
             const status = connection !== "connected" ? "offline" : typing[agent.id] ? "busy" : agent.status;
+            const mood = botMood(store, agent);
+            const active = mood !== "idle" && mood !== "sleeping";
             const draft = draftsByAgent[agent.id]?.trim();
-            const subtitle = draft ? `Draft: ${draft}` : status === "busy" ? "Working…" : agent.preview ?? agent.title ?? "";
+            const subtitle = draft ? `Draft: ${draft}` : active ? moodLabel[mood] : agent.preview ?? agent.title ?? "";
             return (
               <AgentRow key={agent.id} onFocusLost={focusList} onPress={() => {
                 selectAgent(agent.id);
@@ -248,7 +256,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
                 accessibilityLabel={`${agent.name}${agent.unread ? ", unread" : ""}. ${STATUS_LABEL[status]}. ${subtitle}`}
                 className={cn("flex-row items-center rounded-lg", compact ? "min-h-[80px] gap-4 px-3 py-2" : "min-h-[58px] gap-[9px] p-2", selected && !compact ? "bg-panel" : "active:bg-panel")}>
                 <View>
-                  <BlobAvatar name={agent.name} size={compact ? 44 : 34} face={compact} {...avatarFields(agent)} />
+                  {active ? <AgentCharacter mood={mood} size={compact ? 44 : 34} reduced={reduced} dark={scheme === "dark"}/> : <BlobAvatar name={agent.name} size={compact ? 44 : 34} face={compact} {...avatarFields(agent)} />}
                   {status !== "offline" ? <View className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-app", STATUS_DOT[status])} /> : null}
                 </View>
                 <View className="min-w-0 flex-1">
@@ -411,7 +419,8 @@ function MenuRow({ label, icon: Icon, selected, danger, onPress }: {
   onPress: () => void;
 }) {
   const { settings } = useStore();
-  const colors = themeColors(resolveTheme(settings.theme, useColorScheme()));
+  const scheme = resolveTheme(settings.theme, useColorScheme());
+  const colors = themeColors(scheme);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     className="min-h-11 flex-row items-center gap-3 px-3 active:bg-raised/40">
     {Icon ? <Icon size={17} color={danger ? colors.danger : colors["ink-secondary"]} /> : <View className="w-[17px]" />}
