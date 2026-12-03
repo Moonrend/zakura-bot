@@ -382,7 +382,6 @@ export function ChatPane({ agentListButtonRef, onOpenInfo }: { agentListButtonRe
         <View className={cn("min-w-0 flex-1 flex-row", compact ? "justify-center" : "justify-start")}>
           {agent ? <Pressable onPress={() => router.push("/bots")} accessibilityRole="button" accessibilityLabel="Bot details"
             className="min-h-11 max-w-full flex-row items-center gap-2.5 rounded-lg px-1 active:bg-raised-hover">
-            <BlobAvatar name={agent.name} size={36} {...avatarFields(agent)} />
             <View className="min-w-0 shrink"><Text className="text-xs text-ink-secondary" numberOfLines={1}>{settings.spaceName || "Bots"}</Text><Text className="text-base font-semibold text-ink" numberOfLines={1}>{agent.name}</Text></View>
           </Pressable> : <View className="min-h-11 flex-row items-center gap-2.5 px-2">
             <MessageCircle size={24} color="#459ffe" />

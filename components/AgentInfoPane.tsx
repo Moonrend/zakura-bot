@@ -218,7 +218,7 @@ export function AgentInfoPane({ agentId, onClose, botPresence }: { agentId?: str
             <Text className="text-[12px] text-ink-secondary">Name</Text>
             <EditableText value={agent.name} placeholder="Agent name" accessibilityLabel="Edit agent name"
               required editable={canManage} onCommit={commitField("name")} />
-            {botPresence && <Text className="text-xs text-ink-secondary">{moodLabel[botMood(store,agent)]}</Text>}
+            {botPresence && botMood(store,agent) !== "sending" && <Text className="text-xs text-ink-secondary">{moodLabel[botMood(store,agent)]}</Text>}
           </View>
         </View>
         <View className="mx-4 border-b border-hairline py-3">
