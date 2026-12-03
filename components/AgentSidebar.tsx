@@ -241,7 +241,7 @@ export function AgentSidebar({ query, setQuery, unreadOnly, setUnreadOnly }: {
             const mood = botMood(store, agent);
             const active = mood !== "idle" && mood !== "sleeping";
             const draft = draftsByAgent[agent.id]?.trim();
-            const subtitle = draft ? `Draft: ${draft}` : active ? moodLabel[mood] : agent.preview ?? agent.title ?? "";
+            const subtitle = draft ? `Draft: ${draft}` : active && mood !== "sending" ? moodLabel[mood] : agent.preview ?? agent.title ?? "";
             return (
               <AgentRow key={agent.id} onFocusLost={focusList} onPress={() => {
                 selectAgent(agent.id);

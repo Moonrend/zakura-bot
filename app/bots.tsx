@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View, useColorScheme, useWindowDimensions } from "react-native";
 import { ChevronRight, Network, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "@/lib/store";
 import { BlobAvatar } from "@/components/BlobAvatar";
+import { AgentCharacter } from "@/components/agent-character";
+import { botMood, moodLabel } from "@/lib/agent-mood";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { resolveTheme } from "@/lib/theme";
 import { AgentForm } from "@/components/AgentForm";
 import { cn } from "@/lib/cn";
 import { filterAgentsBySpace, groupAgentsBySpace } from "@/lib/agents";
@@ -16,8 +20,11 @@ const ICON = "#d4d4d4";
 const ACTIONS = { start: "Start session", stop: "Stop session", new: "New session" } as const;
 
 export default function BotsScreen() {
+  const store = useStore();
+  const reduced = useReducedMotion();
+  const dark = resolveTheme(store.settings.theme,useColorScheme()) === "dark";
   const { agents, selectedId, selectAgent, sessions, sessionAction, reconnect, connection,
-    canManage, deleteAgent, settings, hiddenBots } = useStore();
+    canManage, deleteAgent, settings, hiddenBots } = store;
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -85,17 +92,20 @@ export default function BotsScreen() {
         {agents.some((agent) => agent.spaceName) ? <Text accessibilityRole="header"
           className={cn("px-4 pb-1 pt-3 text-[13px] text-ink-secondary", sectionIndex > 0 && "border-t border-hairline")}
           numberOfLines={1}>{section.name}</Text> : null}
-        {section.agents.map((agent, index) => <Pressable key={agent.id} accessibilityRole="button" accessibilityLabel={`Manage ${agent.name}`} onPress={() => { selectAgent(agent.id); setNotice(null); setError(null); }}
+        {section.agents.map((agent, index) => {
+          const mood = botMood(store,agent);
+          const subtitle = mood === "idle" || mood === "sending" ? agent.title : moodLabel[mood];
+          return <Pressable key={agent.id} accessibilityRole="button" accessibilityLabel={`Manage ${agent.name}`} onPress={() => { selectAgent(agent.id); setNotice(null); setError(null); }}
           className="active:bg-raised/40">
           <View className={cn("mx-4 flex-row items-center gap-3 py-3", index > 0 && "border-t border-hairline")}>
-            <BlobAvatar name={agent.name} size={44} {...avatarFields(agent)} />
+            {mood === "idle" ? <BlobAvatar name={agent.name} size={44} {...avatarFields(agent)} /> : <AgentCharacter size={44} mood={mood} dark={dark} reduced={reduced}/>}
             <View className="min-w-0 flex-1">
               <Text className="text-[17px] text-ink" numberOfLines={1}>{agent.name}</Text>
-              {agent.title ? <Text className="mt-0.5 text-[13px] text-ink-secondary" numberOfLines={1}>{agent.title}</Text> : null}
+              {subtitle ? <Text className="mt-0.5 text-[13px] text-ink-secondary" numberOfLines={1}>{subtitle}</Text> : null}
             </View>
             {agent.id === selectedId ? <View className="h-2 w-2 rounded-full bg-success" /> : <ChevronRight size={18} color="#8a8a8a" />}
           </View>
-        </Pressable>)}
+        </Pressable>})}
       </View>)}
       {canManage ? <Pressable accessibilityRole="button" accessibilityLabel="New agent" onPress={startCreate}
         className="min-h-14 flex-row items-center gap-3 border-t border-hairline px-4 active:bg-raised/40">

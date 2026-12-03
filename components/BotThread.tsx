@@ -137,7 +137,7 @@ export function BotThread({ id }: { id: string }) {
       </Pressable>}
     </View>}
     <View style={{flex:1, position:"relative"}}>
-    <FlatList ListHeaderComponent={transition.waiting ? <BubbleEntrance fromHeight={0} reduced={reduced}><TypingBubble label={moodLabel[mood]} showLabel={mood !== "thinking"}/></BubbleEntrance> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: composerHeight + (compact ? 12 : 16), paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
+    <FlatList ListHeaderComponent={transition.waiting ? <BubbleEntrance fromHeight={0} reduced={reduced}><TypingBubble label={moodLabel[mood]} showLabel={mood !== "thinking" && mood !== "sending"}/></BubbleEntrance> : null} inverted testID="chat-transcript" data={rows} keyExtractor={m => m.id} onEndReached={earlier} onEndReachedThreshold={0.15} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: compact ? 16 : Math.max(30, (threadWidth - 690) / 2), paddingTop: composerHeight + (compact ? 12 : 16), paddingBottom: compact ? 68 : 28 }} renderItem={({ item, index }) => {
       const mine = item.role === "user";
       const sender = store.agents.find(person => person.id === (item.senderAgentId ?? id));
       const before = rows[index + 1];
